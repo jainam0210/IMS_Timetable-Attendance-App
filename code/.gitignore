@@ -1,0 +1,71 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+app/build/
+
+# Kotlin/Gradle caches generated locally
+/.kotlin/
+**/.gradle/
+**/build/
+
+# Android Studio / IDE artifacts
+*.ipr
+*.iws
+/.idea/caches/
+/.idea/libraries/
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+
+# Build outputs and packaged artifacts (regenerable)
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Gradle wrapper/tooling artifacts (skip since Gradle exists on target machine)
+/gradlew
+/gradlew.bat
+/gradle/wrapper/
+*.jar
+
+# Non-code design artifact in this folder
+/FigmaDesign.pdf
+
+# Strict code-only: docs/media/binary assets
+*.md
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+*.bmp
+*.ico
+*.mp3
+*.wav
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.zip
+*.rar
+*.7z
+*.tar
+*.gz
+*.bin
+
+# Optional: local temp files
+*.tmp
+*.temp
+*.swp
+*.swo
+Thumbs.db

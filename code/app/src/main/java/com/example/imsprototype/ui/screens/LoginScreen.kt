@@ -1,0 +1,303 @@
+package com.example.imsprototype.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.imsprototype.ui.theme.AtelierBackground
+import com.example.imsprototype.ui.theme.AtelierOnSurface
+import com.example.imsprototype.ui.theme.AtelierOnSurfaceVar
+import com.example.imsprototype.ui.theme.AtelierPrimary
+import com.example.imsprototype.ui.theme.AtelierTeal
+import com.example.imsprototype.ui.theme.AtelierTealContainer
+
+@Composable
+fun LoginScreen(onLoginSuccess: () -> Unit) {
+    var userId by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var rememberSession by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AtelierBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(60.dp))
+
+        // Graduation cap icon
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(AtelierTeal),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("🎓", fontSize = 28.sp)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = "Academic Atelier",
+            style = MaterialTheme.typography.displayMedium,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+            color = AtelierPrimary
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Welcome back to your intellectual home.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = AtelierOnSurfaceVar,
+            fontStyle = FontStyle.Italic
+        )
+
+        Spacer(Modifier.height(32.dp))
+
+        // User ID field
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "User ID",
+                style = MaterialTheme.typography.labelLarge,
+                color = AtelierOnSurface,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = userId,
+                onValueChange = { userId = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Enter your Institutional ID") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Password field
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "Password",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AtelierOnSurface,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = { }) {
+                    Text("Forgot?", color = AtelierTeal, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("••••••••") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Remember checkbox
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Checkbox(
+                checked = rememberSession,
+                onCheckedChange = { rememberSession = it },
+                colors = CheckboxDefaults.colors(checkedColor = AtelierPrimary)
+            )
+            Text(
+                "Remember this session",
+                style = MaterialTheme.typography.bodyMedium,
+                color = AtelierOnSurface
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Login button
+        Button(
+            onClick = { onLoginSuccess() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AtelierTeal)
+        ) {
+            Text(
+                "Login to Portal",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+
+        Spacer(Modifier.height(36.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(24.dp))
+
+        // Campus News
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Campus News",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = AtelierPrimary
+            )
+            Text(
+                "LATEST",
+                style = MaterialTheme.typography.labelMedium,
+                color = AtelierOnSurfaceVar,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AtelierTealContainer)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // News card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = AtelierPrimary)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .padding(16.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                Column {
+                    Text(
+                        "ANNOUNCEMENT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AtelierTeal,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "New Research Wing Inauguration",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Event cards
+        NewsEventRow("OCT", "24", "Annual Faculty Excellence...", "Registration for student observers is now open until Friday...")
+        Spacer(Modifier.height(8.dp))
+        NewsEventRow("OCT", "25", "Digital Library Upgrade", "Access to 50M+ resources will be offline for maintenance...")
+
+        Spacer(Modifier.height(24.dp))
+
+        // Footer
+        Text(
+            "Academic Sector Management System v2.0",
+            style = MaterialTheme.typography.bodySmall,
+            color = AtelierOnSurfaceVar
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Privacy Policy", style = MaterialTheme.typography.labelSmall, color = AtelierTeal)
+            Text("IT Support", style = MaterialTheme.typography.labelSmall, color = AtelierTeal)
+        }
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun NewsEventRow(month: String, day: String, title: String, subtitle: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(AtelierTealContainer)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(month, style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold)
+                Text(day, style = MaterialTheme.typography.titleLarge, color = AtelierPrimary, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar, maxLines = 2)
+            }
+            Text("›", style = MaterialTheme.typography.headlineMedium, color = AtelierOnSurfaceVar)
+        }
+    }
+}
