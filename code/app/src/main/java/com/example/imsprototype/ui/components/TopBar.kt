@@ -19,8 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.imsprototype.ui.theme.AtelierGreen
+import com.example.imsprototype.ui.theme.AtelierOnPrimary
 import com.example.imsprototype.ui.theme.AtelierPrimary
 import com.example.imsprototype.ui.theme.AtelierTeal
 
@@ -29,6 +32,8 @@ fun AtelierTopBar(
     title: String,
     showMenu: Boolean = true,
     showAvatar: Boolean = true,
+    avatarInitials: String = "",
+    avatarColor: Color = AtelierGreen,
     onMenuClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -62,13 +67,22 @@ fun AtelierTopBar(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(AtelierTeal),
+                    .background(avatarColor),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "👤",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                if (avatarInitials.isNotEmpty()) {
+                    Text(
+                        text = avatarInitials,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AtelierOnPrimary
+                    )
+                } else {
+                    Text(
+                        text = "👤",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
     }

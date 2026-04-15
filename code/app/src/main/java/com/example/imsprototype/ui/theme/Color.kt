@@ -37,6 +37,10 @@ val AtelierAmberLight    = Color(0xFFFEFCBF)   // warning container
 val AtelierNavActive     = Color(0xFF1A365D)   // dark navy pill on active tab
 val AtelierNavInactive   = Color(0xFF718096)   // muted icon / label
 
+// ── Vivid Blue (attendance circle – page 10) ───────────────────
+val AtelierBlue           = Color(0xFF1A56DB)   // vivid blue ring
+val AtelierBlueLight      = Color(0xFFDBEAFE)   // light blue container
+
 // ── Card Accent Colors (for timetable blocks) ──────────────────────────
 val TimetableBlue        = Color(0xFFBEE3F8)   // light blue block
 val TimetableGreen       = Color(0xFFC6F6D5)   // light green block

@@ -36,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -48,6 +46,7 @@ import com.example.imsprototype.ui.theme.AtelierOnSurfaceVar
 import com.example.imsprototype.ui.theme.AtelierPrimary
 import com.example.imsprototype.ui.theme.AtelierTeal
 import com.example.imsprototype.ui.theme.AtelierTealContainer
+import com.example.imsprototype.ui.theme.AtelierTealLight
 
 @Composable
 fun LoginScreen(onLoginSuccess: () -> Unit) {
@@ -65,132 +64,135 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
     ) {
         Spacer(Modifier.height(60.dp))
 
-        // Graduation cap icon
+        // Graduation cap icon – pale teal circle
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(72.dp)
                 .clip(CircleShape)
-                .background(AtelierTeal),
+                .background(AtelierTealLight),
             contentAlignment = Alignment.Center
         ) {
-            Text("🎓", fontSize = 28.sp)
+            Text("🎓", fontSize = 32.sp)
         }
 
         Spacer(Modifier.height(16.dp))
 
+        // Title – "IMS Portal"
         Text(
-            text = "Academic Atelier",
+            text = "IMS Portal",
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
             color = AtelierPrimary
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Welcome back to your intellectual home.",
+            text = "Sign in with your credentials",
             style = MaterialTheme.typography.bodyMedium,
-            color = AtelierOnSurfaceVar,
-            fontStyle = FontStyle.Italic
+            color = AtelierOnSurfaceVar
         )
 
         Spacer(Modifier.height(32.dp))
 
-        // User ID field
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "User ID",
-                style = MaterialTheme.typography.labelLarge,
-                color = AtelierOnSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = userId,
-                onValueChange = { userId = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Enter your Institutional ID") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Password field
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+        // ── Login Card ──────────────────────────────────────────
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                // User ID field
                 Text(
-                    "Password",
+                    "User ID",
                     style = MaterialTheme.typography.labelLarge,
                     color = AtelierOnSurface,
                     fontWeight = FontWeight.SemiBold
                 )
-                TextButton(onClick = { }) {
-                    Text("Forgot?", color = AtelierTeal, style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = userId,
+                    onValueChange = { userId = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Enter your institutional ID") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                // Password field
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Password",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = AtelierOnSurface,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(onClick = { }) {
+                        Text("Forgot?", color = AtelierTeal, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("••••••••") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                // Remember checkbox
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = rememberSession,
+                        onCheckedChange = { rememberSession = it },
+                        colors = CheckboxDefaults.colors(checkedColor = AtelierPrimary)
+                    )
+                    Text(
+                        "Remember this session",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AtelierOnSurface
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // Login button
+                Button(
+                    onClick = { onLoginSuccess() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AtelierTeal)
+                ) {
+                    Text(
+                        "Login to Portal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
                 }
             }
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("••••••••") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Remember checkbox
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Checkbox(
-                checked = rememberSession,
-                onCheckedChange = { rememberSession = it },
-                colors = CheckboxDefaults.colors(checkedColor = AtelierPrimary)
-            )
-            Text(
-                "Remember this session",
-                style = MaterialTheme.typography.bodyMedium,
-                color = AtelierOnSurface
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        // Login button
-        Button(
-            onClick = { onLoginSuccess() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AtelierTeal)
-        ) {
-            Text(
-                "Login to Portal",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
         }
 
         Spacer(Modifier.height(36.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(24.dp))
 
-        // Campus News
+        // ── Campus News ─────────────────────────────────────────
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -205,7 +207,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
             Text(
                 "LATEST",
                 style = MaterialTheme.typography.labelMedium,
-                color = AtelierOnSurfaceVar,
+                color = AtelierTeal,
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .background(AtelierTealContainer)
@@ -215,7 +217,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
-        // News card
+        // Featured news card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -249,22 +251,30 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
 
         Spacer(Modifier.height(16.dp))
 
-        // Event cards
-        NewsEventRow("OCT", "24", "Annual Faculty Excellence...", "Registration for student observers is now open until Friday...")
+        // Event rows – matching Figma page 1
+        NewsEventRow("APR", "24", "Annual Faculty Excellence...", "Registration for student observers is now open until Friday...")
         Spacer(Modifier.height(8.dp))
-        NewsEventRow("OCT", "25", "Digital Library Upgrade", "Access to 50M+ resources will be offline for maintenance...")
+        NewsEventRow("APR", "28", "Digital Library Upgrade", "Access to Opac will be offline for maintenance...")
+
+        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = { }) {
+            Text("View All Announcements →", color = AtelierTeal, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
 
         Spacer(Modifier.height(24.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(16.dp))
 
         // Footer
         Text(
-            "Academic Sector Management System v2.0",
+            "IMS Portal 1.0.2",
             style = MaterialTheme.typography.bodySmall,
             color = AtelierOnSurfaceVar
         )
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Privacy Policy", style = MaterialTheme.typography.labelSmall, color = AtelierTeal)
+            Text("·", style = MaterialTheme.typography.labelSmall, color = AtelierOnSurfaceVar)
             Text("IT Support", style = MaterialTheme.typography.labelSmall, color = AtelierTeal)
         }
         Spacer(Modifier.height(32.dp))

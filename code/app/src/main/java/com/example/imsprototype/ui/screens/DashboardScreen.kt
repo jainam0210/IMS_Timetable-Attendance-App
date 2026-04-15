@@ -1,6 +1,10 @@
 package com.example.imsprototype.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.imsprototype.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,8 +35,10 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -51,9 +57,11 @@ import com.example.imsprototype.data.UserRole
 import com.example.imsprototype.ui.DashboardStats
 import com.example.imsprototype.ui.components.AtelierTopBar
 import com.example.imsprototype.ui.components.QuickActionCard
+import com.example.imsprototype.ui.theme.AtelierAmber
 import com.example.imsprototype.ui.theme.AtelierGreen
 import com.example.imsprototype.ui.theme.AtelierOnSurfaceVar
 import com.example.imsprototype.ui.theme.AtelierPrimary
+import com.example.imsprototype.ui.theme.AtelierRed
 import com.example.imsprototype.ui.theme.AtelierTeal
 import com.example.imsprototype.ui.theme.AtelierTealContainer
 
@@ -88,7 +96,11 @@ private fun StudentDashboard(
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
         item {
-            AtelierTopBar(title = "The Academic Atelier")
+            AtelierTopBar(
+                title = "IMS Portal",
+                avatarInitials = "JM",
+                avatarColor = AtelierGreen
+            )
         }
 
         // Search
@@ -99,8 +111,8 @@ private fun StudentDashboard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-                placeholder = { Text("Search resources, students, or reports...") },
-                leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Search, "Search") },
+                placeholder = { Text("Search courses, faculty, or news...") },
+                leadingIcon = { Icon(Icons.Default.Search, "Search") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -130,15 +142,20 @@ private fun StudentDashboard(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        "Julian Thorne",
+                        "Jainam Modi",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = AtelierPrimary
                     )
                     Text(
-                        "B.Sc. Philosophy",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AtelierOnSurfaceVar
+                        "ROLE: STUDENT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = AtelierPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(AtelierTealContainer)
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
                     )
                 }
             }
@@ -159,28 +176,51 @@ private fun StudentDashboard(
                     fontWeight = FontWeight.Bold
                 )
                 TextButton(onClick = { }) {
-                    Text("View All", color = AtelierTeal)
+                    Text("View Archive", color = AtelierTeal)
                 }
             }
         }
 
         item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            // Single campus news card matching Figma page 2
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                item {
-                    NewsCard(
-                        category = "EVENT • OCT 24",
-                        title = "The Annual Humanities Symposium: Shaping Modern Discourse",
-                        subtitle = "Join us for a weekend of intellectual exchange with visiting scholars from across the globe..."
+                // Campus news image
+                Image(
+                    painter = painterResource(id = R.drawable.campus_news_water),
+                    contentDescription = "Water cooler at OBH",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "ISSUE · APR 14",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AtelierTeal,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
                     )
-                }
-                item {
-                    NewsCard(
-                        category = "CAMPUS UPDATE",
-                        title = "Digital Library Symposium",
-                        subtitle = "Join global experts for our annual research event..."
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Drinking Water issues continue at OBH, TDS of water coolers in dangerous ranges",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 3
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "The response from authorities is not satisfying as the issue stretches for more than a week",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AtelierOnSurfaceVar,
+                        maxLines = 2
                     )
                 }
             }
@@ -246,7 +286,7 @@ private fun StudentDashboard(
             }
         }
 
-        // Degree progress
+        // Degree progress – Figma: 37.5%, 59 credits
         item {
             Spacer(Modifier.height(16.dp))
             Card(
@@ -262,13 +302,11 @@ private fun StudentDashboard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Degree Progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("65%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                        Text("37.5%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AtelierTeal)
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text("3 credits remaining to completion.", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
-                        progress = { 0.65f },
+                        progress = { 0.375f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -276,11 +314,13 @@ private fun StudentDashboard(
                         color = AtelierPrimary,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text("59 Credits completed.", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
                 }
             }
         }
 
-        // Academic activity
+        // Academic activity – Figma page 2 items
         item {
             Spacer(Modifier.height(16.dp))
             Text(
@@ -292,9 +332,9 @@ private fun StudentDashboard(
             Spacer(Modifier.height(8.dp))
         }
 
-        item { ActivityRow("Grade Posted: Modern Epistemology", "A+", AtelierGreen) }
-        item { ActivityRow("Timetable: Advanced PhD Seminar", "Scheduled", AtelierTeal) }
-        item { ActivityRow("Exam Result: Formal Logic", "Semester Final", AtelierPrimary) }
+        item { ActivityRow("Assignment Released: IBC Assignment 4", "2 hours ago", AtelierPrimary) }
+        item { ActivityRow("Submission Received: IBC Assignment 3", "Yesterday", AtelierTeal, showCheck = true) }
+        item { ActivityRow("Library: Book Overdue Reminder", "3 days ago", AtelierPrimary, showWarning = true) }
     }
 }
 
@@ -311,7 +351,13 @@ private fun AdminDashboard(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
-        item { AtelierTopBar(title = "The Academic Atelier") }
+        item {
+            AtelierTopBar(
+                title = "IMS Portal",
+                avatarInitials = "",
+                avatarColor = AtelierTeal
+            )
+        }
 
         // Search
         item {
@@ -322,7 +368,7 @@ private fun AdminDashboard(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 placeholder = { Text("Search resources, students, or reports...") },
-                leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Search, "Search") },
+                leadingIcon = { Icon(Icons.Default.Search, "Search") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -351,7 +397,7 @@ private fun AdminDashboard(
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("Welcome, Dr. Aris", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                    Text("Welcome, Dr. Reddy", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
                     Text(
                         "ROLE: ADMIN",
                         style = MaterialTheme.typography.labelMedium,
@@ -389,7 +435,7 @@ private fun AdminDashboard(
                     Spacer(Modifier.height(4.dp))
                     Text("New Research Wing to be inaugurated this Friday.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
-                    Text("The Chancellor will be presiding over the opening ceremony of the Turing AI Labs...", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
+                    Text("The Dean will be presiding over the opening ceremony of the CDiTH Lab...", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
                 }
             }
         }
@@ -409,7 +455,7 @@ private fun AdminDashboard(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("LOGISTICS", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Updated Parking Regulations for Staff.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("Updated Entrance Regulations for Staff.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text("2 hours ago", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
                     }
                 }
@@ -451,7 +497,7 @@ private fun AdminDashboard(
             }
         }
 
-        // Live Insights
+        // Live Insights – Figma: 2,500
         item {
             Spacer(Modifier.height(20.dp))
             Card(
@@ -463,10 +509,10 @@ private fun AdminDashboard(
                     Text("Live Insights", style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Text("ACTIVE USERS", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text("1,402", style = MaterialTheme.typography.displayMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("2,500", style = MaterialTheme.typography.displayMedium, color = Color.White, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
-                        progress = { 0.75f },
+                        progress = { 0.85f },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                         color = AtelierGreen,
                         trackColor = Color.White.copy(alpha = 0.2f),
@@ -490,6 +536,7 @@ private fun FacultyDashboard(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
+        // Top bar with avatar + role on left, search icon on right
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -497,9 +544,12 @@ private fun FacultyDashboard(
             ) {
                 Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(AtelierTeal), contentAlignment = Alignment.Center) { Text("🎓", fontSize = 18.sp) }
                 Spacer(Modifier.width(8.dp))
-                Text("Academic Atelier", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary, modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("IMS Portal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                    Text("ROLE: FACULTY", style = MaterialTheme.typography.labelSmall, color = AtelierOnSurfaceVar)
+                }
                 Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(AtelierTealContainer), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(Icons.Default.Search, "Search", tint = AtelierPrimary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Search, "Search", tint = AtelierPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -508,7 +558,7 @@ private fun FacultyDashboard(
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Good morning,", style = MaterialTheme.typography.bodyLarge, color = AtelierOnSurfaceVar)
-                Text("Professor Sterling", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                Text("Professor Gupta", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
                 Spacer(Modifier.height(2.dp))
                 Text("Your academic summary for today.", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
             }
@@ -521,8 +571,8 @@ private fun FacultyDashboard(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Search students, courses...") },
-                leadingIcon = { androidx.compose.material3.Icon(Icons.Default.Search, "Search") },
+                placeholder = { Text("Search courses, students, or resources...") },
+                leadingIcon = { Icon(Icons.Default.Search, "Search") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -543,7 +593,7 @@ private fun FacultyDashboard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Latest Campus News", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                TextButton(onClick = {}) { Text("Edit All", color = AtelierTeal) }
+                TextButton(onClick = {}) { Text("View All", color = AtelierTeal) }
             }
         }
 
@@ -555,7 +605,7 @@ private fun FacultyDashboard(
                 item {
                     NewsCard(
                         category = "ANNOUNCEMENT",
-                        title = "New Faculty Research Grants for Autumn 2024",
+                        title = "New Faculty Research Grants for Autumn 2026",
                         subtitle = "Applications are now open for the multidisciplinary research excellenc..."
                     )
                 }
@@ -595,7 +645,7 @@ private fun FacultyDashboard(
             }
         }
 
-        // Next lecture highlight
+        // Happening Now – Figma: DASS, 10:00 AM - 11:30 AM, H105
         item {
             Spacer(Modifier.height(16.dp))
             Card(
@@ -604,10 +654,12 @@ private fun FacultyDashboard(
                 colors = CardDefaults.cardColors(containerColor = AtelierPrimary)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Advanced Philology", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("HAPPENING NOW", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("⏰ STARTS 10:30 AM", style = MaterialTheme.typography.labelMedium, color = AtelierGreen, fontWeight = FontWeight.Bold)
-                    Text("📍 CLASSROOM B • 42 students", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                    Text("DASS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Text("⏰ 10:00 AM - 11:30 AM", style = MaterialTheme.typography.labelMedium, color = AtelierGreen, fontWeight = FontWeight.Bold)
+                    Text("📍 H105", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                 }
             }
         }
@@ -644,7 +696,13 @@ private fun NewsCard(category: String, title: String, subtitle: String) {
 }
 
 @Composable
-private fun ActivityRow(title: String, badge: String, badgeColor: Color) {
+private fun ActivityRow(
+    title: String,
+    badge: String,
+    dotColor: Color,
+    showCheck: Boolean = false,
+    showWarning: Boolean = false
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -656,16 +714,26 @@ private fun ActivityRow(title: String, badge: String, badgeColor: Color) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Text(
-                badge,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = badgeColor
+            // Colored dot
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
             )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(badge, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+            }
+            if (showCheck) {
+                Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = AtelierTeal, modifier = Modifier.size(20.dp))
+            }
+            if (showWarning) {
+                Icon(Icons.Default.Warning, contentDescription = "Warning", tint = AtelierAmber, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
