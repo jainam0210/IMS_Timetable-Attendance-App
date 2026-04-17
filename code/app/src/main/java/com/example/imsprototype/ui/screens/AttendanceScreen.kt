@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -33,6 +34,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,6 +45,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,12 +81,25 @@ import java.util.Locale
 
 private enum class AttendanceView { HUB, CALENDAR, MARK_SETUP, MARK_ROSTER }
 
+private data class AttendanceSessionSetup(
+    val batch: String = "",
+    val subject: String = "",
+    val date: String = todayIsoDate()
+)
+
 @Composable
 fun AttendanceScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) {
     var currentView by remember { mutableStateOf(
         if (role == UserRole.STUDENT) AttendanceView.HUB else AttendanceView.HUB
     ) }
     var selectedSubject by remember { mutableStateOf<String?>(null) }
+    var setupConfig by remember { mutableStateOf(AttendanceSessionSetup()) }
+
+    LaunchedEffect(role, currentView) {
+        if (role == UserRole.STUDENT && (currentView == AttendanceView.MARK_SETUP || currentView == AttendanceView.MARK_ROSTER)) {
+            currentView = AttendanceView.HUB
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (currentView) {
@@ -95,15 +111,21 @@ fun AttendanceScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) 
             )
             AttendanceView.CALENDAR -> AttendanceCalendar(
                 viewModel = viewModel,
-                subject = selectedSubject ?: "DASS",
+                subject = selectedSubject.orEmpty(),
                 onBack = { currentView = AttendanceView.HUB }
             )
             AttendanceView.MARK_SETUP -> MarkAttendanceSetup(
-                onProceed = { currentView = AttendanceView.MARK_ROSTER },
+                viewModel = viewModel,
+                initialConfig = setupConfig,
+                onProceed = {
+                    setupConfig = it
+                    currentView = AttendanceView.MARK_ROSTER
+                },
                 onBack = { currentView = AttendanceView.HUB }
             )
             AttendanceView.MARK_ROSTER -> MarkAttendanceRoster(
                 viewModel = viewModel,
+                setup = setupConfig,
                 onBack = { currentView = AttendanceView.MARK_SETUP }
             )
         }
@@ -123,20 +145,11 @@ private fun AttendanceHub(
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
     val reportType by viewModel.reportType.collectAsStateWithLifecycle()
 
-    // Use real data if available, otherwise use hardcoded Figma data
-    val hasRealData = allRecords.isNotEmpty()
-    val presentCount = if (hasRealData) allRecords.count { it.isPresent } else 128
-    val absentCount = if (hasRealData) allRecords.size - presentCount else 12
-    val leaveCount = 4
-    val percent = if (hasRealData && allRecords.isNotEmpty()) (presentCount * 100) / allRecords.size else 85
+    val presentCount = allRecords.count { it.isPresent }
+    val absentCount = allRecords.size - presentCount
+    val leaveCount = 0
+    val percent = if (allRecords.isNotEmpty()) (presentCount * 100) / allRecords.size else 0
 
-    // Hardcoded subjects matching Figma page 10
-    val demoSubjects = listOf(
-        SubjectInfo("DASS", "Prof. Y. Raghu Reddy", 92, "Σ"),
-        SubjectInfo("IHS", "Dr. Ashwini Jayanthi", 88, "Δ"),
-        SubjectInfo("Science 2", "Prof. Prabhakar B", 92, "📐"),
-        SubjectInfo("MDL", "Prof. P. Parachuri", 95, "📊")
-    )
     val subjectGroups = remember(allRecords) { allRecords.groupBy { it.subject } }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -156,10 +169,42 @@ private fun AttendanceHub(
                 Text("Attendance Hub", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = AtelierPrimary, modifier = Modifier.weight(1f))
                 if (role != UserRole.STUDENT) {
                     IconButton(onClick = onMarkClick) {
-                        Text("✏️", fontSize = 20.sp)
+                        Text("➕", fontSize = 20.sp)
                     }
                 } else {
                     Text("⚙️", fontSize = 20.sp)
+                }
+            }
+        }
+
+        if (role != UserRole.STUDENT) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = AtelierBlueLight)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Mark New Attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Create today's attendance session in 2 steps", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+                        }
+                        Button(
+                            onClick = onMarkClick,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AtelierBlue)
+                        ) {
+                            Text("Start")
+                        }
+                    }
                 }
             }
         }
@@ -218,30 +263,33 @@ private fun AttendanceHub(
             }
         }
 
-        // Show real data subjects if available, otherwise hardcoded
-        if (subjectGroups.isNotEmpty()) {
+        if (subjectGroups.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Text(
+                        "No attendance records yet. Use Mark New Attendance to add records.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AtelierOnSurfaceVar,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            }
+        } else {
             items(subjectGroups.entries.toList()) { (subjectName, subjectRecords) ->
                 val subjPresent = subjectRecords.count { it.isPresent }
                 val subjPercent = if (subjectRecords.isEmpty()) 0 else (subjPresent * 100) / subjectRecords.size
                 SubjectDetailRow(
-                    icon = subjectName.take(1),
+                    icon = subjectName.take(1).uppercase(),
                     subject = subjectName,
-                    professor = "Faculty",
+                    professor = "From saved records",
                     percentage = subjPercent,
                     onClick = { onSubjectClick(subjectName) }
-                )
-            }
-        }
-
-        // Always show demo data for visual completeness
-        if (subjectGroups.isEmpty()) {
-            items(demoSubjects) { info ->
-                SubjectDetailRow(
-                    icon = info.icon,
-                    subject = info.name,
-                    professor = info.professor,
-                    percentage = info.percentage,
-                    onClick = { onSubjectClick(info.name) }
                 )
             }
         }
@@ -256,17 +304,14 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
     val subjectRecords = remember(allRecords, subject) { allRecords.filter { it.subject.equals(subject, ignoreCase = true) } }
 
-    // Use real data or hardcoded defaults
     val hasData = subjectRecords.isNotEmpty()
-    val presentCount = if (hasData) subjectRecords.count { it.isPresent } else 23
-    val absentCount = if (hasData) subjectRecords.size - presentCount else 2
-    val percent = if (hasData && subjectRecords.isNotEmpty()) (presentCount * 100) / subjectRecords.size else 92
+    val presentCount = subjectRecords.count { it.isPresent }
+    val absentCount = subjectRecords.size - presentCount
+    val percent = if (subjectRecords.isNotEmpty()) (presentCount * 100) / subjectRecords.size else 0
 
     var monthOffset by remember { mutableIntStateOf(0) }
     val calendar = remember(monthOffset) {
         val cal = java.util.Calendar.getInstance()
-        cal.set(java.util.Calendar.YEAR, 2023)
-        cal.set(java.util.Calendar.MONTH, java.util.Calendar.OCTOBER)
         cal.add(java.util.Calendar.MONTH, monthOffset)
         cal
     }
@@ -278,17 +323,13 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
         subjectRecords.associate { it.date to it.isPresent }
     }
 
-    // If no real data, generate hardcoded calendar data matching Figma page 11
-    val hardcodedPresent = setOf(1, 2, 3, 4, 6, 9, 10, 11, 12, 13, 16, 17, 18, 20, 23, 24, 25, 26, 27, 30, 31)
-    val hardcodedAbsent = setOf(5, 19)
-
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         // Back + title
         item {
             Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = AtelierOnSurface) }
                 Spacer(Modifier.weight(1f))
-                Text(subject.uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                Text(if (subject.isBlank()) "ATTENDANCE" else subject.uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AtelierPrimary)
                 Spacer(Modifier.weight(1f))
                 Spacer(Modifier.size(48.dp)) // balance
             }
@@ -370,13 +411,7 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
                                 val dateStr = String.format("%s-%02d", currentYearMonth, dayCounter)
                                 val realStatus = dateStatusMap[dateStr]
 
-                                // Use hardcoded status if no real data
-                                val dayNum = dayCounter
-                                val status = realStatus ?: when {
-                                    !hasData && dayNum in hardcodedPresent -> true
-                                    !hasData && dayNum in hardcodedAbsent -> false
-                                    else -> null
-                                }
+                                val status = realStatus
 
                                 val bgColor = when (status) {
                                     true -> AtelierGreenLight
@@ -423,29 +458,15 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
             }
         }
 
-        // Session Analysis
-        item {
-            Spacer(Modifier.height(20.dp))
-            Text("SESSION ANALYSIS", style = MaterialTheme.typography.labelMedium, color = AtelierOnSurfaceVar, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(AtelierBlueLight),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("📈", fontSize = 24.sp)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Consistent Performance", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Your attendance has increased by 4% compared to last month.", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
-                    }
-                }
+        if (!hasData) {
+            item {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "No attendance entries found for this subject yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AtelierOnSurfaceVar,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
         }
 
@@ -489,10 +510,25 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
 //  MARK ATTENDANCE - SETUP (Figma page 13)
 // ═════════════════════════════════════════════════════════════════════════
 @Composable
-private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
-    var selectedBatch by remember { mutableStateOf("UG2k24") }
-    var selectedSubject by remember { mutableStateOf("Intro to Algo Engineering") }
-    var selectedDate by remember { mutableStateOf("14/04/2026") }
+private fun MarkAttendanceSetup(
+    viewModel: MainViewModel,
+    initialConfig: AttendanceSessionSetup,
+    onProceed: (AttendanceSessionSetup) -> Unit,
+    onBack: () -> Unit
+) {
+    val timetableEntries by viewModel.timetableEntries.collectAsStateWithLifecycle()
+    val attendanceRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
+
+    val existingSubjects = remember(timetableEntries, attendanceRecords) {
+        (timetableEntries.map { it.subject } + attendanceRecords.map { it.subject })
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+    }
+
+    var selectedBatch by remember { mutableStateOf(initialConfig.batch) }
+    var selectedSubject by remember { mutableStateOf(initialConfig.subject) }
+    var selectedDate by remember { mutableStateOf(initialConfig.date) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -531,7 +567,7 @@ private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    trailingIcon = { Text("⌄", fontSize = 20.sp, color = AtelierOnSurfaceVar) },
+                    placeholder = { Text("e.g. UG2k24") },
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedBorderColor = Color.Transparent)
                 )
             }
@@ -543,14 +579,11 @@ private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("SELECT SUBJECT", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AtelierOnSurface)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                EditableDropdownInput(
                     value = selectedSubject,
                     onValueChange = { selectedSubject = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    trailingIcon = { Text("◈", fontSize = 16.sp, color = AtelierOnSurfaceVar) },
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedBorderColor = Color.Transparent)
+                    options = existingSubjects,
+                    placeholder = "Select existing subject or type new"
                 )
             }
         }
@@ -568,6 +601,7 @@ private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     trailingIcon = { Text("📅", fontSize = 16.sp) },
+                    placeholder = { Text("yyyy-MM-dd") },
                     colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedBorderColor = Color.Transparent)
                 )
             }
@@ -604,11 +638,20 @@ private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
             Button(
                 onClick = {
                     errorText = when {
+                        selectedBatch.isBlank() -> "Batch is required."
                         selectedSubject.isBlank() -> "Subject is required."
-                        selectedDate.isBlank() -> "Date is required."
+                        !selectedDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) -> "Date must be in yyyy-MM-dd format."
                         else -> null
                     }
-                    if (errorText == null) onProceed()
+                    if (errorText == null) {
+                        onProceed(
+                            AttendanceSessionSetup(
+                                batch = selectedBatch.trim(),
+                                subject = selectedSubject.trim(),
+                                date = selectedDate.trim()
+                            )
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(56.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -647,30 +690,46 @@ private fun MarkAttendanceSetup(onProceed: () -> Unit, onBack: () -> Unit) {
 private data class StudentEntry(val name: String, val rollNumber: String, val department: String, var isPresent: Boolean, val remark: String = "")
 
 @Composable
-private fun MarkAttendanceRoster(viewModel: MainViewModel, onBack: () -> Unit) {
-    val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
-
-    // Hardcoded student list matching Figma page 14
-    val hardcodedStudents = remember {
+private fun MarkAttendanceRoster(viewModel: MainViewModel, setup: AttendanceSessionSetup, onBack: () -> Unit) {
+    val stubStudents = remember {
         listOf(
-            StudentEntry("Jainam Modi", "2024101057", "COMPUTER SCIENCE", true),
-            StudentEntry("Kartik Gupta", "2024101091", "COMPUTER SCIENCE", false),
-            StudentEntry("John Wick", "2024101149", "COMPUTER SCIENCE", true),
-            StudentEntry("Winston Scott", "2024101150", "COMPUTER SCIENCE", true, "Excused for medical appointment"),
-            StudentEntry("Sahaj Chokshi", "2024101031", "COMPUTER SCIENCE", true)
+            StudentEntry("Aarav Mehta", "2024101001", "COMPUTER SCIENCE", true),
+            StudentEntry("Ishita Rao", "2024101002", "COMPUTER SCIENCE", true),
+            StudentEntry("Rohan Shah", "2024101003", "COMPUTER SCIENCE", true),
+            StudentEntry("Diya Patel", "2024101004", "COMPUTER SCIENCE", true),
+            StudentEntry("Kunal Verma", "2024101005", "COMPUTER SCIENCE", true),
+            StudentEntry("Nisha Iyer", "2024101006", "COMPUTER SCIENCE", true),
+            StudentEntry("Arjun Nair", "2024101007", "COMPUTER SCIENCE", true),
+            StudentEntry("Sana Khan", "2024101008", "COMPUTER SCIENCE", true),
+            StudentEntry("Yash Bansal", "2024101009", "COMPUTER SCIENCE", true),
+            StudentEntry("Mira Desai", "2024101010", "COMPUTER SCIENCE", true)
         )
     }
-
-    var students by remember { mutableStateOf(hardcodedStudents) }
+    var students by remember { mutableStateOf(stubStudents) }
     var markAllPresent by remember { mutableStateOf(false) }
+    var submissionMessage by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         // Header
         item {
             Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = AtelierOnSurface) }
-                Text("Batch A - Apr 14", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${setup.batch} - ${setup.date}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("📅", fontSize = 20.sp)
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text("SESSION", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AtelierOnSurfaceVar)
+                    Text(setup.subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Date: ${setup.date}", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+                }
             }
         }
 
@@ -776,16 +835,21 @@ private fun MarkAttendanceRoster(viewModel: MainViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = {
-                    val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                    if (students.isEmpty()) {
+                        submissionMessage = "Add at least one student before submitting attendance."
+                        return@Button
+                    }
+                    submissionMessage = null
                     students.forEach { student ->
                         viewModel.addAttendance(
                             studentName = student.name,
-                            subject = "Intro to Algo Engineering",
-                            date = date,
+                            subject = setup.subject,
+                            date = setup.date,
                             present = student.isPresent,
                             notes = student.remark
                         )
                     }
+                    submissionMessage = "Saved attendance for ${students.size} students in ${setup.subject}."
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp).height(52.dp),
                 shape = RoundedCornerShape(14.dp),
@@ -794,6 +858,17 @@ private fun MarkAttendanceRoster(viewModel: MainViewModel, onBack: () -> Unit) {
                 Text("✓✓", fontSize = 16.sp)
                 Spacer(Modifier.width(8.dp))
                 Text("Submit Attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        if (submissionMessage != null) {
+            item {
+                Text(
+                    submissionMessage!!,
+                    color = AtelierGreen,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }
@@ -878,3 +953,65 @@ private fun LegendDot(color: Color, label: String) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
     }
 }
+
+@Composable
+private fun EditableDropdownInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    options: List<String>,
+    placeholder: String
+) {
+    var showSuggestions by remember { mutableStateOf(false) }
+    val filtered = remember(value, options) {
+        if (value.isBlank()) options else options.filter { it.contains(value, ignoreCase = true) }
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            onValueChange(it)
+            showSuggestions = true
+        },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        shape = RoundedCornerShape(12.dp),
+        placeholder = { Text(placeholder) },
+        trailingIcon = {
+            IconButton(
+                onClick = { showSuggestions = !showSuggestions },
+                colors = IconButtonDefaults.iconButtonColors(contentColor = AtelierOnSurfaceVar)
+            ) {
+                Icon(Icons.Default.ArrowDropDown, contentDescription = "Toggle suggestions")
+            }
+        },
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            unfocusedBorderColor = Color.Transparent
+        )
+    )
+
+    if (showSuggestions && filtered.isNotEmpty()) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            filtered.take(5).forEach { option ->
+                TextButton(
+                    onClick = {
+                        onValueChange(option)
+                        showSuggestions = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(option, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
+                }
+            }
+        }
+    }
+}
+
+private fun todayIsoDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
