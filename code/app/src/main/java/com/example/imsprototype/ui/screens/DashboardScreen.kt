@@ -36,16 +36,23 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +90,20 @@ fun DashboardScreen(
 }
 
 // ─────────────────── Student Dashboard (Figma page 2) ───────────────────
+/**
+ * Student-facing dashboard (Figma page 2).
+ *
+ * Displays a search bar, campus news (filtered by [query]), quick-action
+ * cards for attendance and timetable, degree progress, and recent academic
+ * activity. A gear icon opens [SystemSettingsDialog] for language/currency
+ * configuration.
+ *
+ * @param stats            aggregate attendance and timetable statistics.
+ * @param query            current search-bar text used to filter campus news.
+ * @param onQueryChange    callback when the search text changes.
+ * @param onAttendanceClick callback to navigate to the Attendance module.
+ * @param onTimetableClick  callback to navigate to the Timetable module.
+ */
 @Composable
 private fun StudentDashboard(
     stats: DashboardStats,
@@ -91,6 +112,8 @@ private fun StudentDashboard(
     onAttendanceClick: () -> Unit,
     onTimetableClick: () -> Unit
 ) {
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    if (showSettingsDialog) { SystemSettingsDialog(onDismiss = { showSettingsDialog = false }) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -101,6 +124,15 @@ private fun StudentDashboard(
                 avatarInitials = "JM",
                 avatarColor = AtelierGreen
             )
+            // Settings gear row
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                IconButton(onClick = { showSettingsDialog = true }) {
+                    Icon(Icons.Default.Settings, "Settings", tint = AtelierPrimary)
+                }
+            }
         }
 
         // Search
@@ -181,47 +213,38 @@ private fun StudentDashboard(
             }
         }
 
+        // ── Filtered campus news: only show cards matching the search query ──
         item {
-            // Single campus news card matching Figma page 2
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                // Campus news image
-                Image(
-                    painter = painterResource(id = R.drawable.campus_news_water),
-                    contentDescription = "Water cooler at OBH",
+            val waterTitle = "Drinking Water issues continue at OBH, TDS of water coolers in dangerous ranges"
+            val waterDesc  = "The response from authorities is not satisfying as the issue stretches for more than a week"
+            val matchesQuery = query.isBlank() ||
+                waterTitle.contains(query, ignoreCase = true) ||
+                waterDesc.contains(query, ignoreCase = true)
+
+            if (matchesQuery) {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        "ISSUE · APR 14",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AtelierTeal,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.campus_news_water),
+                        contentDescription = "Water cooler at OBH",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                        contentScale = ContentScale.Crop
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Drinking Water issues continue at OBH, TDS of water coolers in dangerous ranges",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 3
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "The response from authorities is not satisfying as the issue stretches for more than a week",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = AtelierOnSurfaceVar,
-                        maxLines = 2
-                    )
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("ISSUE · APR 14", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(waterTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                        Spacer(Modifier.height(4.dp))
+                        Text(waterDesc, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar, maxLines = 2)
+                    }
                 }
             }
         }
@@ -339,6 +362,20 @@ private fun StudentDashboard(
 }
 
 // ─────────────────── Admin Dashboard (Figma page 3) ─────────────────────
+/**
+ * Admin dashboard (Figma page 3).
+ *
+ * Provides institution-wide controls: campus news (filtered by [query]),
+ * administrative quick-action cards, and live-insight metrics. The
+ * "System Config" card opens [SystemSettingsDialog] for language/currency
+ * configuration.
+ *
+ * @param stats            aggregate attendance and timetable statistics.
+ * @param query            current search-bar text used to filter campus news.
+ * @param onQueryChange    callback when the search text changes.
+ * @param onAttendanceClick callback to navigate to the Attendance module.
+ * @param onTimetableClick  callback to navigate to the Timetable module.
+ */
 @Composable
 private fun AdminDashboard(
     stats: DashboardStats,
@@ -347,6 +384,8 @@ private fun AdminDashboard(
     onAttendanceClick: () -> Unit,
     onTimetableClick: () -> Unit
 ) {
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    if (showSettingsDialog) { SystemSettingsDialog(onDismiss = { showSettingsDialog = false }) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -424,39 +463,48 @@ private fun AdminDashboard(
             }
         }
 
+        // ── Filtered campus news cards ──────────────────────────────────────
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("ACADEMIC UPDATE", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text("New Research Wing to be inaugurated this Friday.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("The Dean will be presiding over the opening ceremony of the CDiTH Lab...", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
+            val newsTitle1 = "New Research Wing to be inaugurated this Friday."
+            val newsDesc1  = "The Dean will be presiding over the opening ceremony of the CDiTH Lab..."
+            if (query.isBlank() || newsTitle1.contains(query, ignoreCase = true) || newsDesc1.contains(query, ignoreCase = true)) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text("ACADEMIC UPDATE", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(newsTitle1, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(newsDesc1, style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
+                    }
                 }
             }
         }
 
         item {
-            Spacer(Modifier.height(8.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(AtelierTealContainer),
-                        contentAlignment = Alignment.Center
-                    ) { Text("🏛️", fontSize = 24.sp) }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("LOGISTICS", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text("Updated Entrance Regulations for Staff.", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("2 hours ago", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+            val newsTitle2 = "Updated Entrance Regulations for Staff."
+            val newsDesc2  = "2 hours ago"
+            if (query.isBlank() || newsTitle2.contains(query, ignoreCase = true) || newsDesc2.contains(query, ignoreCase = true)) {
+                Spacer(Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).background(AtelierTealContainer),
+                            contentAlignment = Alignment.Center
+                        ) { Text("🏛️", fontSize = 24.sp) }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("LOGISTICS", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(newsTitle2, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(newsDesc2, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+                        }
                     }
                 }
             }
@@ -474,7 +522,7 @@ private fun AdminDashboard(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                QuickActionCard(icon = Icons.Default.Settings, title = "System Config", subtitle = "Core parameters", onClick = {}, modifier = Modifier.weight(1f))
+                QuickActionCard(icon = Icons.Default.Settings, title = "System Config", subtitle = "Core parameters", onClick = { showSettingsDialog = true }, modifier = Modifier.weight(1f))
                 QuickActionCard(icon = Icons.Default.Create, title = "Manage Courses", subtitle = "Curriculum & Credits", onClick = {}, modifier = Modifier.weight(1f), isHighlighted = true)
             }
         }
@@ -524,6 +572,20 @@ private fun AdminDashboard(
 }
 
 // ─────────────────── Faculty Dashboard (Figma page 4) ───────────────────
+/**
+ * Faculty dashboard (Figma page 4).
+ *
+ * Shows a personalised greeting, campus news (filtered by [query]),
+ * quick-action cards for attendance and timetable, and a "Happening Now"
+ * card. The settings gear icon in the header opens [SystemSettingsDialog]
+ * for language/currency configuration.
+ *
+ * @param stats            aggregate attendance and timetable statistics.
+ * @param query            current search-bar text used to filter campus news.
+ * @param onQueryChange    callback when the search text changes.
+ * @param onAttendanceClick callback to navigate to the Attendance module.
+ * @param onTimetableClick  callback to navigate to the Timetable module.
+ */
 @Composable
 private fun FacultyDashboard(
     stats: DashboardStats,
@@ -532,6 +594,8 @@ private fun FacultyDashboard(
     onAttendanceClick: () -> Unit,
     onTimetableClick: () -> Unit
 ) {
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    if (showSettingsDialog) { SystemSettingsDialog(onDismiss = { showSettingsDialog = false }) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp)
@@ -548,8 +612,8 @@ private fun FacultyDashboard(
                     Text("IMS Portal", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
                     Text("ROLE: FACULTY", style = MaterialTheme.typography.labelSmall, color = AtelierOnSurfaceVar)
                 }
-                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(AtelierTealContainer), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Search, "Search", tint = AtelierPrimary, modifier = Modifier.size(20.dp))
+                IconButton(onClick = { showSettingsDialog = true }) {
+                    Icon(Icons.Default.Settings, "Settings", tint = AtelierPrimary, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -597,25 +661,27 @@ private fun FacultyDashboard(
             }
         }
 
+        // ── Filtered campus news cards ──────────────────────────────────────
         item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    NewsCard(
-                        category = "ANNOUNCEMENT",
-                        title = "New Faculty Research Grants for Autumn 2026",
-                        subtitle = "Applications are now open for the multidisciplinary research excellenc..."
-                    )
+            data class FacultyNews(val category: String, val title: String, val subtitle: String)
+            val allNews = listOf(
+                FacultyNews("ANNOUNCEMENT", "New Faculty Research Grants for Autumn 2026", "Applications are now open for the multidisciplinary research excellenc..."),
+                FacultyNews("CAMPUS EVENT", "Digital Symposium", "Join global experts for our annual showcase...")
+            )
+            val filtered = if (query.isBlank()) allNews else allNews.filter {
+                it.title.contains(query, ignoreCase = true) || it.subtitle.contains(query, ignoreCase = true)
+            }
+            if (filtered.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filtered.size) { idx ->
+                        NewsCard(category = filtered[idx].category, title = filtered[idx].title, subtitle = filtered[idx].subtitle)
+                    }
                 }
-                item {
-                    NewsCard(
-                        category = "CAMPUS EVENT",
-                        title = "Digital Symposium",
-                        subtitle = "Join global experts for our annual showcase..."
-                    )
-                }
+            } else {
+                Text("No news matching your search.", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
 
@@ -664,6 +730,71 @@ private fun FacultyDashboard(
             }
         }
     }
+}
+
+// ─────────────────── System Settings Dialog ─────────────────────────────
+
+/**
+ * Modal dialog for system-level configuration.
+ *
+ * Presents two radio-button groups: **Language** (English, Hindi, French)
+ * and **Currency** (INR, USD). Selections are stored in local composable
+ * state to demonstrate the configuration UI; no backend persistence is
+ * required.
+ *
+ * @param onDismiss callback invoked when the dialog is closed.
+ */
+@Composable
+private fun SystemSettingsDialog(onDismiss: () -> Unit) {
+    val languageOptions = listOf("English", "Hindi", "French")
+    val currencyOptions = listOf("INR", "USD")
+    var selectedLanguage by remember { mutableStateOf(languageOptions[0]) }
+    var selectedCurrency by remember { mutableStateOf(currencyOptions[0]) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Save", color = AtelierPrimary) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = AtelierOnSurfaceVar) }
+        },
+        title = {
+            Text("System Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column {
+                // Language selector
+                Text("LANGUAGE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AtelierTeal)
+                Spacer(Modifier.height(4.dp))
+                languageOptions.forEach { lang ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedLanguage == lang,
+                            onClick = { selectedLanguage = lang }
+                        )
+                        Text(lang, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // Currency selector
+                Text("CURRENCY", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AtelierTeal)
+                Spacer(Modifier.height(4.dp))
+                currencyOptions.forEach { cur ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedCurrency == cur,
+                            onClick = { selectedCurrency = cur }
+                        )
+                        Text(cur, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        shape = RoundedCornerShape(16.dp)
+    )
 }
 
 // ─────────────────── Shared Composables ─────────────────────────────────

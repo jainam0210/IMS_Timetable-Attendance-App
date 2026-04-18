@@ -87,6 +87,16 @@ private data class AttendanceSessionSetup(
     val date: String = todayIsoDate()
 )
 
+/**
+ * Root composable for the Attendance module.
+ *
+ * Manages navigation between four sub-views: Hub, Calendar, Mark-Setup, and
+ * Mark-Roster. Students are automatically redirected away from faculty-only
+ * mark-attendance views.
+ *
+ * @param viewModel shared [MainViewModel] that backs all attendance data.
+ * @param role      current user role; controls which views are accessible.
+ */
 @Composable
 fun AttendanceScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) {
     var currentView by remember { mutableStateOf(
@@ -135,6 +145,19 @@ fun AttendanceScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) 
 // ═════════════════════════════════════════════════════════════════════════
 //  ATTENDANCE HUB (Figma page 10)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Attendance Hub dashboard (Figma page 10).
+ *
+ * Displays a circular attendance chart, present/absent/leave counters, and a
+ * per-subject breakdown.  All statistics are driven by [MainViewModel.filteredAttendance]
+ * so that switching between the Daily / Monthly / Subject-wise tabs updates the
+ * displayed data in real time.
+ *
+ * @param viewModel    shared [MainViewModel] providing attendance data and filter state.
+ * @param role         current user role; hides the "Mark New Attendance" CTA for students.
+ * @param onSubjectClick callback invoked with the subject name when a subject row is tapped.
+ * @param onMarkClick   callback invoked when the faculty taps the mark-attendance action.
+ */
 @Composable
 private fun AttendanceHub(
     viewModel: MainViewModel,
@@ -145,12 +168,24 @@ private fun AttendanceHub(
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
     val reportType by viewModel.reportType.collectAsStateWithLifecycle()
 
-    val presentCount = allRecords.count { it.isPresent }
-    val absentCount = allRecords.size - presentCount
-    val leaveCount = 0
-    val percent = if (allRecords.isNotEmpty()) (presentCount * 100) / allRecords.size else 0
+    // ── Derive filtered list based on the currently active tab ──────────
+    val todayDate = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()) }
+    val currentMonth = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date()) }
 
-    val subjectGroups = remember(allRecords) { allRecords.groupBy { it.subject } }
+    val filteredRecords = remember(allRecords, reportType, todayDate, currentMonth) {
+        when (reportType) {
+            ReportType.DAILY   -> allRecords.filter { it.date == todayDate }
+            ReportType.MONTHLY -> allRecords.filter { it.date.startsWith(currentMonth) }
+            ReportType.SUBJECT -> allRecords   // show everything; breakdown is per-subject
+        }
+    }
+
+    val presentCount = filteredRecords.count { it.isPresent }
+    val absentCount  = filteredRecords.size - presentCount
+    val leaveCount   = 0
+    val percent = if (filteredRecords.isNotEmpty()) (presentCount * 100) / filteredRecords.size else 0
+
+    val subjectGroups = remember(filteredRecords) { filteredRecords.groupBy { it.subject } }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         // Header – "Attendance Hub" with avatar
@@ -299,6 +334,17 @@ private fun AttendanceHub(
 // ═════════════════════════════════════════════════════════════════════════
 //  SUBJECT CALENDAR (Figma page 11)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Per-subject attendance calendar view (Figma page 11).
+ *
+ * Shows a month-navigable calendar grid colour-coded by attendance status,
+ * an overall-attendance percentage card, and a list of the five most recent
+ * attendance records for the given [subject].
+ *
+ * @param viewModel shared [MainViewModel] providing attendance records.
+ * @param subject   the subject whose records are displayed.
+ * @param onBack    callback invoked when the user presses the back button.
+ */
 @Composable
 private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack: () -> Unit) {
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
@@ -509,6 +555,18 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
 // ═════════════════════════════════════════════════════════════════════════
 //  MARK ATTENDANCE - SETUP (Figma page 13)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Mark Attendance – Session Setup screen (Figma page 13).
+ *
+ * Allows the faculty user to configure batch, subject, and date before
+ * proceeding to the student roster. Validates that all required fields are
+ * filled and the date is in ISO format (`yyyy-MM-dd`).
+ *
+ * @param viewModel     shared [MainViewModel] used to derive subject suggestions.
+ * @param initialConfig previously entered setup values (restored on back-navigation).
+ * @param onProceed     callback invoked with the validated [AttendanceSessionSetup].
+ * @param onBack        callback invoked when the user presses the back button.
+ */
 @Composable
 private fun MarkAttendanceSetup(
     viewModel: MainViewModel,
@@ -689,6 +747,20 @@ private fun MarkAttendanceSetup(
 
 private data class StudentEntry(val name: String, val rollNumber: String, val department: String, var isPresent: Boolean, val remark: String = "")
 
+/**
+ * Mark Attendance – Student Roster screen (Figma page 14).
+ *
+ * Renders an interactive list of students where the faculty can toggle each
+ * student's present/absent status and enter an optional remark per student.
+ * A "Mark All Present" quick-action switch is provided at the top.
+ *
+ * On submission, each student's attendance (including their remark) is
+ * persisted via [MainViewModel.addAttendance].
+ *
+ * @param viewModel shared [MainViewModel] used to persist attendance records.
+ * @param setup     the session configuration (batch, subject, date) from the setup step.
+ * @param onBack    callback invoked when the user presses the back button.
+ */
 @Composable
 private fun MarkAttendanceRoster(viewModel: MainViewModel, setup: AttendanceSessionSetup, onBack: () -> Unit) {
     val stubStudents = remember {
@@ -818,14 +890,33 @@ private fun MarkAttendanceRoster(viewModel: MainViewModel, setup: AttendanceSess
                             )
                         )
                     }
-                    // Remark
-                    if (student.remark.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(student.remark, style = MaterialTheme.typography.bodySmall, color = AtelierTeal)
-                    } else {
-                        Spacer(Modifier.height(4.dp))
-                        Text("Add optional note/remark", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar.copy(alpha = 0.5f))
-                    }
+                    // Remark – editable input field
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = student.remark,
+                        onValueChange = { newRemark ->
+                            students = students.toMutableList().also {
+                                it[index] = student.copy(remark = newRemark)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        placeholder = {
+                            Text(
+                                "Add optional note/remark",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AtelierOnSurfaceVar.copy(alpha = 0.5f)
+                            )
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedBorderColor = AtelierTeal
+                        )
+                    )
                 }
             }
         }

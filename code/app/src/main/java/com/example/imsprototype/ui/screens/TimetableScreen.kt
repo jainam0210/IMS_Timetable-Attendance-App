@@ -77,6 +77,9 @@ import com.example.imsprototype.ui.theme.TimetableGreen
 import com.example.imsprototype.ui.theme.TimetablePink
 import com.example.imsprototype.ui.theme.TimetablePurple
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -97,6 +100,16 @@ fun TimetableScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) {
 // ═════════════════════════════════════════════════════════════════════════
 //  ADMIN TIMETABLE (Figma pages 5-7)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Admin Timetable management screen (Figma pages 5-7).
+ *
+ * Provides three tab views: a weekly grid for visualising the schedule, a
+ * faculty roster showing workload per professor, and a creation form for
+ * adding new timetable entries. All views share the same [MainViewModel]
+ * timetable state and react to live Room database updates.
+ *
+ * @param viewModel shared [MainViewModel] providing timetable CRUD operations.
+ */
 @Composable
 private fun AdminTimetableScreen(viewModel: MainViewModel) {
     val entries by viewModel.timetableEntries.collectAsStateWithLifecycle()
@@ -567,6 +580,16 @@ private fun FacultyRosterView(entries: List<TimetableEntry>, onBack: () -> Unit)
 // ═════════════════════════════════════════════════════════════════════════
 //  FACULTY SCHEDULE (Figma page 8)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Faculty Schedule view (Figma page 8).
+ *
+ * Displays a faculty-centric timetable. The user selects a faculty member
+ * from a chip row, and the screen shows that faculty's classes for today
+ * as well as all their entries from the database. Depends on
+ * [MainViewModel.timetableEntries] for live updates.
+ *
+ * @param viewModel shared [MainViewModel] providing timetable data.
+ */
 @Composable
 private fun FacultyScheduleScreen(viewModel: MainViewModel) {
     val entries by viewModel.timetableEntries.collectAsStateWithLifecycle()
@@ -717,13 +740,37 @@ private fun FacultyScheduleScreen(viewModel: MainViewModel) {
 // ═════════════════════════════════════════════════════════════════════════
 //  STUDENT SCHEDULE (Figma page 9)
 // ═════════════════════════════════════════════════════════════════════════
+/**
+ * Student Schedule view (Figma page 9).
+ *
+ * Shows all enrolled timetable slots in a weekly grid, an "Upcoming Class"
+ * card that highlights the next class remaining today, and a daily-progress
+ * indicator. Depends on [MainViewModel.timetableEntries] for live updates.
+ *
+ * The upcoming-class logic filters entries to the current day of the week
+ * and finds the first class whose start time is strictly after the current
+ * system time, falling back to `null` when no more classes remain today.
+ *
+ * @param viewModel shared [MainViewModel] providing timetable data.
+ */
 @Composable
 private fun StudentScheduleScreen(viewModel: MainViewModel) {
     val entries by viewModel.timetableEntries.collectAsStateWithLifecycle()
     val grouped = remember(entries) { entries.groupBy { it.dayOfWeek } }
     val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI")
     val timeSlots = (8..16).map { h -> String.format("%02d:00", h) }
-    val nextClass = remember(entries) { entries.sortedBy { it.startTime }.firstOrNull() }
+
+    // ── Correct upcoming-class: filter by today's day, then find the first
+    //    class whose startTime is strictly after the current time. ────────
+    val currentDayName = remember { SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()) }
+    val currentTime    = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+
+    val nextClass = remember(entries, currentDayName, currentTime) {
+        entries
+            .filter { it.dayOfWeek.equals(currentDayName, ignoreCase = true) }
+            .sortedBy { it.startTime }
+            .firstOrNull { it.startTime > currentTime }
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         // Header
