@@ -2,6 +2,7 @@ package com.example.imsprototype.data
 
 import kotlinx.coroutines.flow.Flow
 
+/** Single-source-of-truth repository delegating attendance and timetable persistence to Room DAOs. */
 class ImsRepository(
     private val attendanceDao: AttendanceDao,
     private val timetableDao: TimetableDao

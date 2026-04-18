@@ -10,6 +10,7 @@ import androidx.room.RoomDatabase
     version = 2,
     exportSchema = false
 )
+/** Room database providing DAOs for [AttendanceRecord] and [TimetableEntry]; uses destructive migration. */
 abstract class AppDatabase : RoomDatabase() {
     abstract fun attendanceDao(): AttendanceDao
     abstract fun timetableDao(): TimetableDao

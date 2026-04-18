@@ -3,6 +3,7 @@ package com.example.imsprototype.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,18 +47,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.imsprototype.data.TimetableEntry
 import com.example.imsprototype.data.UserRole
 import com.example.imsprototype.ui.MainViewModel
@@ -82,6 +94,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private enum class TimetableTab { WEEKLY, CREATE, ROSTER }
 
@@ -157,192 +170,326 @@ private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewMod
         orderedEntries.firstOrNull { it.id == selectedTemplateId }
     }
 
+    // ── Drag-and-drop state ──────────────────────────────────────────────
+    var draggedTemplate by remember { mutableStateOf<TimetableEntry?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var isDragging by remember { mutableStateOf(false) }
+    // Grid cell bounds collected from onGloballyPositioned, keyed by "day|time"
+    val cellBounds = remember { mutableMapOf<String, Rect>() }
+    // Currently hovered cell key during a drag
+    var hoveredCellKey by remember { mutableStateOf<String?>(null) }
+
     val subjectOverload = entries.groupBy { it.subject }.filter { it.value.size > 5 }
     val facultyOverload = entries.groupBy { it.faculty }.filter { (_, facultyEntries) ->
         facultyEntries.sumOf { durationHours(it) } > 20.0
     }
 
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text("ACADEMIC YEAR 2026", style = MaterialTheme.typography.labelMedium, color = AtelierOnSurfaceVar, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Weekly Schedule", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = AtelierOnSurface)
-            }
+    // Helper: attempt to drop the dragged template at the current pointer position
+    fun performDrop(pointerPosition: Offset) {
+        val template = draggedTemplate ?: return
+        // Find which cell the pointer is over
+        val targetCell = cellBounds.entries.firstOrNull { (_, bounds) ->
+            bounds.contains(pointerPosition)
+        }
+        if (targetCell == null) {
+            repeatHint = "Dropped outside the grid."
+            return
+        }
+        val (key, _) = targetCell
+        val parts = key.split("|")
+        if (parts.size != 2) return
+        val dayName = parts[0]
+        val slotTime = parts[1]
+
+        val startMinutes = parseTimeToMinutes(slotTime) ?: run {
+            repeatHint = "Invalid drop time."
+            return
+        }
+        val duration = max(1, durationMinutes(template))
+        val endMinutes = startMinutes + duration
+        if (endMinutes > 24 * 60) {
+            repeatHint = "Cannot place slot beyond end of day."
+            return
         }
 
-        // Tab toggle
-        item {
-            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = true, onClick = {}, label = { Text("Week") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AtelierPrimary, selectedLabelColor = Color.White))
-                FilterChip(selected = false, onClick = { onSwitchTab(TimetableTab.ROSTER) }, label = { Text("Roster") })
-                FilterChip(selected = false, onClick = { onSwitchTab(TimetableTab.CREATE) }, label = { Text("Create") })
-            }
+        val conflict = entries.any { existing ->
+            if (!existing.dayOfWeek.equals(dayName, ignoreCase = true)) return@any false
+            val existingStart = parseTimeToMinutes(existing.startTime) ?: return@any false
+            val existingEnd = parseTimeToMinutes(existing.endTime) ?: return@any false
+            startMinutes < existingEnd && endMinutes > existingStart
         }
 
-        if (orderedEntries.isNotEmpty()) {
+        if (conflict) {
+            repeatHint = "Time conflict on $dayName at $slotTime."
+            return
+        }
+
+        val candidate = TimetableEntry(
+            dayOfWeek = dayName,
+            startTime = slotTime,
+            endTime = formatMinutes(endMinutes),
+            subject = template.subject,
+            faculty = template.faculty,
+            room = template.room
+        )
+
+        val limitError = validateWorkloadLimits(entries, candidate)
+        if (limitError != null) {
+            repeatHint = limitError
+            return
+        }
+
+        viewModel.addTimetable(candidate)
+        repeatHint = "Added ${template.subject} on $dayName at $slotTime."
+    }
+
+    val density = LocalDensity.current
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Current Courses (repeat via drag-drop style)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("ACADEMIC YEAR 2026", style = MaterialTheme.typography.labelMedium, color = AtelierOnSurfaceVar, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("Weekly Schedule", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = AtelierOnSurface)
+                }
+            }
+
+            // Tab toggle
+            item {
+                Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = true, onClick = {}, label = { Text("Week") }, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AtelierPrimary, selectedLabelColor = Color.White))
+                    FilterChip(selected = false, onClick = { onSwitchTab(TimetableTab.ROSTER) }, label = { Text("Roster") })
+                    FilterChip(selected = false, onClick = { onSwitchTab(TimetableTab.CREATE) }, label = { Text("Create") })
+                }
+            }
+
+            if (orderedEntries.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Current Courses (drag onto grid or click to select)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        orderedEntries.forEach { slot ->
+                            // Each chip supports both click (select) and drag gestures
+                            var chipRootOffset by remember { mutableStateOf(Offset.Zero) }
+                            Box(
+                                modifier = Modifier
+                                    .onGloballyPositioned { coords ->
+                                        chipRootOffset = coords.positionInRoot()
+                                    }
+                                    .pointerInput(slot.id) {
+                                        detectDragGestures(
+                                            onDragStart = { startOffset ->
+                                                draggedTemplate = slot
+                                                isDragging = true
+                                                dragOffset = chipRootOffset + startOffset
+                                                repeatHint = null
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffset += dragAmount
+                                                // Update hovered cell
+                                                hoveredCellKey = cellBounds.entries.firstOrNull { (_, bounds) ->
+                                                    bounds.contains(dragOffset)
+                                                }?.key
+                                            },
+                                            onDragEnd = {
+                                                performDrop(dragOffset)
+                                                isDragging = false
+                                                draggedTemplate = null
+                                                hoveredCellKey = null
+                                            },
+                                            onDragCancel = {
+                                                isDragging = false
+                                                draggedTemplate = null
+                                                hoveredCellKey = null
+                                            }
+                                        )
+                                    }
+                            ) {
+                                FilterChip(
+                                    selected = selectedTemplateId == slot.id,
+                                    onClick = {
+                                        selectedTemplateId = if (selectedTemplateId == slot.id) null else slot.id
+                                        repeatHint = null
+                                    },
+                                    label = { Text("${slot.subject} • ${slot.startTime}-${slot.endTime}") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = AtelierBlue,
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        if (isDragging && draggedTemplate != null)
+                            "Dragging: ${draggedTemplate!!.subject} — drop on a grid cell."
+                        else if (selectedTemplate == null)
+                            "Drag a chip onto the grid, or click to select then tap a cell."
+                        else
+                            "Drop mode: ${selectedTemplate.subject} (${selectedTemplate.startTime}-${selectedTemplate.endTime}) — tap target day/time.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AtelierOnSurfaceVar,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (repeatHint != null) {
+                item {
+                    Text(
+                        repeatHint!!,
+                        color = if (repeatHint!!.startsWith("Added")) AtelierGreen else AtelierRed,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            item {
+                WeeklyGrid(
+                    shortDays = shortDays,
+                    timeSlots = timeSlots,
+                    dynamicGrouped = grouped,
+                    blockColors = blockColors,
+                    repeatModeActive = selectedTemplate != null || isDragging,
+                    hoveredCellKey = hoveredCellKey,
+                    cellBoundsRegistry = cellBounds,
+                    onCellDrop = { dayName, slotTime ->
+                        // Click-to-drop fallback (kept for accessibility)
+                        val template = selectedTemplate ?: return@WeeklyGrid
+                        val startMinutes = parseTimeToMinutes(slotTime) ?: run {
+                            repeatHint = "Invalid drop time."
+                            return@WeeklyGrid
+                        }
+                        val duration = max(1, durationMinutes(template))
+                        val endMinutes = startMinutes + duration
+                        if (endMinutes > 24 * 60) {
+                            repeatHint = "Cannot place slot beyond end of day."
+                            return@WeeklyGrid
+                        }
+
+                        val conflict = entries.any { existing ->
+                            if (!existing.dayOfWeek.equals(dayName, ignoreCase = true)) return@any false
+                            val existingStart = parseTimeToMinutes(existing.startTime) ?: return@any false
+                            val existingEnd = parseTimeToMinutes(existing.endTime) ?: return@any false
+                            startMinutes < existingEnd && endMinutes > existingStart
+                        }
+
+                        if (conflict) {
+                            repeatHint = "Time conflict on $dayName at $slotTime."
+                            return@WeeklyGrid
+                        }
+
+                        val candidate = TimetableEntry(
+                            dayOfWeek = dayName,
+                            startTime = slotTime,
+                            endTime = formatMinutes(endMinutes),
+                            subject = template.subject,
+                            faculty = template.faculty,
+                            room = template.room
+                        )
+
+                        val limitError = validateWorkloadLimits(entries, candidate)
+                        if (limitError != null) {
+                            repeatHint = limitError
+                            return@WeeklyGrid
+                        }
+
+                        viewModel.addTimetable(candidate)
+                        repeatHint = "Added ${template.subject} on $dayName at $slotTime."
+                    }
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    orderedEntries.forEach { slot ->
-                        FilterChip(
-                            selected = selectedTemplateId == slot.id,
-                            onClick = {
-                                selectedTemplateId = if (selectedTemplateId == slot.id) null else slot.id
-                                repeatHint = null
-                            },
-                            label = { Text("${slot.subject} • ${slot.startTime}-${slot.endTime}") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = AtelierBlue,
-                                selectedLabelColor = Color.White
-                            )
+            }
+
+            if (entries.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Text(
+                            "No timetable slots yet. Go to Create and add your first slot.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = AtelierOnSurfaceVar,
+                            modifier = Modifier.padding(16.dp)
                         )
                     }
                 }
-                Text(
-                    if (selectedTemplate == null) "Pick a course chip, then tap any grid cell to drop a repeated slot."
-                    else "Drop mode: ${selectedTemplate.subject} (${selectedTemplate.startTime}-${selectedTemplate.endTime}) — tap target day/time.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = AtelierOnSurfaceVar,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
             }
-        }
 
-        if (repeatHint != null) {
-            item {
-                Text(
-                    repeatHint!!,
-                    color = if (repeatHint!!.startsWith("Added")) AtelierGreen else AtelierRed,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        item {
-            WeeklyGrid(
-                shortDays = shortDays,
-                timeSlots = timeSlots,
-                dynamicGrouped = grouped,
-                blockColors = blockColors,
-                repeatModeActive = selectedTemplate != null,
-                onCellDrop = { dayName, slotTime ->
-                    val template = selectedTemplate ?: return@WeeklyGrid
-                    val startMinutes = parseTimeToMinutes(slotTime) ?: run {
-                        repeatHint = "Invalid drop time."
-                        return@WeeklyGrid
-                    }
-                    val duration = max(1, durationMinutes(template))
-                    val endMinutes = startMinutes + duration
-                    if (endMinutes > 24 * 60) {
-                        repeatHint = "Cannot place slot beyond end of day."
-                        return@WeeklyGrid
-                    }
-
-                    val conflict = entries.any { existing ->
-                        if (!existing.dayOfWeek.equals(dayName, ignoreCase = true)) return@any false
-                        val existingStart = parseTimeToMinutes(existing.startTime) ?: return@any false
-                        val existingEnd = parseTimeToMinutes(existing.endTime) ?: return@any false
-                        startMinutes < existingEnd && endMinutes > existingStart
-                    }
-
-                    if (conflict) {
-                        repeatHint = "Time conflict on $dayName at $slotTime."
-                        return@WeeklyGrid
-                    }
-
-                    val candidate = TimetableEntry(
-                        dayOfWeek = dayName,
-                        startTime = slotTime,
-                        endTime = formatMinutes(endMinutes),
-                        subject = template.subject,
-                        faculty = template.faculty,
-                        room = template.room
-                    )
-
-                    val limitError = validateWorkloadLimits(entries, candidate)
-                    if (limitError != null) {
-                        repeatHint = limitError
-                        return@WeeklyGrid
-                    }
-
-                    viewModel.addTimetable(
-                        candidate
-                    )
-                    repeatHint = "Added ${template.subject} on $dayName at $slotTime."
-                }
-            )
-        }
-
-        if (entries.isEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Text(
-                        "No timetable slots yet. Go to Create and add your first slot.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AtelierOnSurfaceVar,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            }
-        }
-
-        // Alerts
-        if (subjectOverload.isNotEmpty() || facultyOverload.isNotEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = AtelierRedLight)
-                ) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Warning, "Warning", tint = AtelierRed, modifier = Modifier.size(24.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            subjectOverload.keys.forEach { s ->
-                                Text("Limit Exceeded: $s exceeds 5 slots/week.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
-                            }
-                            facultyOverload.keys.forEach { f ->
-                                Text("$f has reached the weekly workload limit.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
+            // Alerts
+            if (subjectOverload.isNotEmpty() || facultyOverload.isNotEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = AtelierRedLight)
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Warning, "Warning", tint = AtelierRed, modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                subjectOverload.keys.forEach { s ->
+                                    Text("Limit Exceeded: $s exceeds 5 slots/week.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
+                                }
+                                facultyOverload.keys.forEach { f ->
+                                    Text("$f has reached the weekly workload limit.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                     }
                 }
             }
+
+            // Entry list for editing
+            if (orderedEntries.isNotEmpty()) {
+                item {
+                    Spacer(Modifier.height(12.dp))
+                    Text("All Entries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+                }
+                items(orderedEntries, key = { it.id }) { entry ->
+                    TimetableEntryCard(
+                        entry = entry,
+                        showEdit = true,
+                        showDelete = true,
+                        onEdit = { },
+                        onDelete = { viewModel.deleteTimetable(entry) }
+                    )
+                }
+            }
         }
 
-        // Entry list for editing
-        if (orderedEntries.isNotEmpty()) {
-            item {
-                Spacer(Modifier.height(12.dp))
-                Text("All Entries", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
-            }
-            items(orderedEntries, key = { it.id }) { entry ->
-                TimetableEntryCard(
-                    entry = entry,
-                    showEdit = true,
-                    showDelete = true,
-                    onEdit = { },
-                    onDelete = { viewModel.deleteTimetable(entry) }
+        // ── Floating drag overlay ────────────────────────────────────────
+        if (isDragging && draggedTemplate != null) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(dragOffset.x.roundToInt() - 60, dragOffset.y.roundToInt() - 20) }
+                    .zIndex(10f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(AtelierBlue.copy(alpha = 0.85f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    "${draggedTemplate!!.subject} • ${draggedTemplate!!.startTime}-${draggedTemplate!!.endTime}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
@@ -482,6 +629,7 @@ private fun CreateTimetableView(viewModel: MainViewModel, onBack: () -> Unit) {
                             subject = ""
                             faculty = ""
                             room = ""
+                            onBack()
                         }
                     }
                 },
@@ -882,6 +1030,8 @@ private fun WeeklyGrid(
     dynamicGrouped: Map<String, List<TimetableEntry>>,
     blockColors: List<Color>,
     repeatModeActive: Boolean = false,
+    hoveredCellKey: String? = null,
+    cellBoundsRegistry: MutableMap<String, Rect>? = null,
     onCellDrop: ((dayName: String, slotTime: String) -> Unit)? = null
 ) {
     val slotHeight = 64.dp
@@ -938,11 +1088,25 @@ private fun WeeklyGrid(
                         continue
                     }
 
+                    val cellKey = "$fullDayName|$slotTime"
+                    val isHovered = hoveredCellKey == cellKey
+
                     Box(
                         modifier = Modifier
                             .width(80.dp)
                             .height(slotHeight * span)
-                            .border(0.5.dp, AtelierSurfaceTint)
+                            .border(
+                                width = if (isHovered) 2.dp else 0.5.dp,
+                                color = if (isHovered) AtelierBlue else AtelierSurfaceTint,
+                                shape = if (isHovered) RoundedCornerShape(6.dp) else RoundedCornerShape(0.dp)
+                            )
+                            .then(
+                                if (isHovered) Modifier.background(AtelierBlueLight.copy(alpha = 0.3f))
+                                else Modifier
+                            )
+                            .onGloballyPositioned { coords ->
+                                cellBoundsRegistry?.put(cellKey, coords.boundsInRoot())
+                            }
                             .clickable(enabled = repeatModeActive && onCellDrop != null) {
                                 onCellDrop?.invoke(fullDayName, slotTime)
                             }
@@ -971,9 +1135,10 @@ private fun WeeklyGrid(
                             }
                         } else if (repeatModeActive) {
                             Text(
-                                "Drop",
+                                if (isHovered) "⬇ Drop" else "Drop",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = AtelierOnSurfaceVar,
+                                color = if (isHovered) AtelierBlue else AtelierOnSurfaceVar,
+                                fontWeight = if (isHovered) FontWeight.Bold else FontWeight.Normal,
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         }

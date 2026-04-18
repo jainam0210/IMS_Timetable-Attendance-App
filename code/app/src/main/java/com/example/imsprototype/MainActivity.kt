@@ -13,6 +13,7 @@ import com.example.imsprototype.ui.MainViewModel
 import com.example.imsprototype.ui.MainViewModelFactory
 import com.example.imsprototype.ui.theme.AcademicAtelierTheme
 
+/** Entry-point Activity that initialises the Room database, repository, and ViewModel, then hosts [ImsApp]. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

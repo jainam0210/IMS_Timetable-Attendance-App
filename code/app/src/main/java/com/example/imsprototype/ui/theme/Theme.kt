@@ -41,6 +41,7 @@ private val AtelierColorScheme = lightColorScheme(
     inversePrimary     = AtelierTealLight
 )
 
+/** Applies the Academic Atelier light colour scheme and serif/sans-serif typography to [content]. */
 @Composable
 fun AcademicAtelierTheme(content: @Composable () -> Unit) {
     MaterialTheme(

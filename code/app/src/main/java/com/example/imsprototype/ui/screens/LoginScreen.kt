@@ -48,6 +48,7 @@ import com.example.imsprototype.ui.theme.AtelierTeal
 import com.example.imsprototype.ui.theme.AtelierTealContainer
 import com.example.imsprototype.ui.theme.AtelierTealLight
 
+/** Full-screen login view with credential fields, campus news, and footer; invokes [onLoginSuccess] on sign-in. */
 @Composable
 fun LoginScreen(onLoginSuccess: () -> Unit) {
     var userId by remember { mutableStateOf("") }
@@ -281,6 +282,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
     }
 }
 
+/** Compact card displaying a campus news event with date badge, title, and description. */
 @Composable
 private fun NewsEventRow(month: String, day: String, title: String, subtitle: String) {
     Card(

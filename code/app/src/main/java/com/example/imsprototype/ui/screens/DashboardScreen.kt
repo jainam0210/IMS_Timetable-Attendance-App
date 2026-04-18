@@ -1,10 +1,6 @@
 package com.example.imsprototype.ui.screens
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import com.example.imsprototype.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +68,7 @@ import com.example.imsprototype.ui.theme.AtelierRed
 import com.example.imsprototype.ui.theme.AtelierTeal
 import com.example.imsprototype.ui.theme.AtelierTealContainer
 
+/** Delegates to the role-specific dashboard composable based on [role]. */
 @Composable
 fun DashboardScreen(
     role: UserRole,
@@ -229,15 +226,16 @@ private fun StudentDashboard(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.campus_news_water),
-                        contentDescription = "Water cooler at OBH",
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(180.dp)
-                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                            .background(AtelierTealContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("💧", fontSize = 48.sp)
+                    }
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("ISSUE · APR 14", style = MaterialTheme.typography.labelSmall, color = AtelierTeal, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(Modifier.height(4.dp))
@@ -799,6 +797,7 @@ private fun SystemSettingsDialog(onDismiss: () -> Unit) {
 
 // ─────────────────── Shared Composables ─────────────────────────────────
 
+/** Horizontal-scroll news card used in the Faculty dashboard. */
 @Composable
 private fun NewsCard(category: String, title: String, subtitle: String) {
     Card(
@@ -826,6 +825,7 @@ private fun NewsCard(category: String, title: String, subtitle: String) {
     }
 }
 
+/** Single row displaying an academic activity event with a coloured dot and optional status icon. */
 @Composable
 private fun ActivityRow(
     title: String,

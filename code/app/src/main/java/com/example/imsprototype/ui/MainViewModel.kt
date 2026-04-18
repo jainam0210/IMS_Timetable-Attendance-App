@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Aggregated dashboard metrics: total attendance count/percent, timetable size, and today's class count. */
 data class DashboardStats(
     val attendanceCount: Int = 0,
     val attendancePercent: Int = 0,
@@ -25,6 +26,7 @@ data class DashboardStats(
     val todayClassCount: Int = 0
 )
 
+/** Central ViewModel exposing reactive attendance/timetable data, filtering, and CRUD operations. */
 class MainViewModel(private val repository: ImsRepository) : ViewModel() {
     private val _role = MutableStateFlow(UserRole.ADMIN)
     val role: StateFlow<UserRole> = _role
@@ -146,6 +148,7 @@ class MainViewModel(private val repository: ImsRepository) : ViewModel() {
     private fun todayDayName(): String = SimpleDateFormat("EEEE", Locale.getDefault()).format(Date())
 }
 
+/** Factory providing [ImsRepository] to [MainViewModel] for dependency injection. */
 class MainViewModelFactory(private val repository: ImsRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MainViewModel::class.java)) {

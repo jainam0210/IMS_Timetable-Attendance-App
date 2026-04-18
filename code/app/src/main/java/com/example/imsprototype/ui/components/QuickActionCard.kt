@@ -28,6 +28,7 @@ import com.example.imsprototype.ui.theme.AtelierPrimary
 import com.example.imsprototype.ui.theme.AtelierSurfaceVariant
 import com.example.imsprototype.ui.theme.AtelierTealContainer
 
+/** Tappable card with icon, title, and subtitle; supports a highlighted (primary-coloured) variant. */
 @Composable
 fun QuickActionCard(
     icon: ImageVector,

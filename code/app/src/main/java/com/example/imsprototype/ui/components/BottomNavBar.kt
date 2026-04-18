@@ -25,12 +25,14 @@ import com.example.imsprototype.ui.theme.AtelierNavInactive
 import com.example.imsprototype.ui.theme.AtelierOnPrimary
 import com.example.imsprototype.ui.theme.AtelierSurfaceVariant
 
+/** Navigation destination model holding a route key, display label, and icon. */
 data class NavItem(
     val route: String,
     val label: String,
     val icon: ImageVector
 )
 
+/** Bottom navigation bar with pill-shaped active indicator, used as the app's primary navigation. */
 @Composable
 fun AtelierBottomNavBar(
     items: List<NavItem>,

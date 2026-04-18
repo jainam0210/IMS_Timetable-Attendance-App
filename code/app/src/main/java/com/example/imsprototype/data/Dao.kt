@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+/** Room DAO for CRUD operations on [AttendanceRecord], ordered by date descending. */
 @Dao
 interface AttendanceDao {
     @Query("SELECT * FROM attendance_records ORDER BY date DESC, id DESC")
@@ -20,6 +21,7 @@ interface AttendanceDao {
     suspend fun delete(record: AttendanceRecord)
 }
 
+/** Room DAO for CRUD operations on [TimetableEntry], ordered by day and start time. */
 @Dao
 interface TimetableDao {
     @Query("SELECT * FROM timetable_entries ORDER BY dayOfWeek, startTime")

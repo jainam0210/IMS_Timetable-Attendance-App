@@ -27,6 +27,7 @@ import com.example.imsprototype.ui.theme.AtelierOnPrimary
 import com.example.imsprototype.ui.theme.AtelierPrimary
 import com.example.imsprototype.ui.theme.AtelierTeal
 
+/** Reusable top bar displaying the app title, optional hamburger menu, and circular avatar. */
 @Composable
 fun AtelierTopBar(
     title: String,

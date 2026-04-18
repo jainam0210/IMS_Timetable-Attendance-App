@@ -33,6 +33,7 @@ private const val ROUTE_DASHBOARD = "dashboard"
 private const val ROUTE_ATTENDANCE = "attendance"
 private const val ROUTE_TIMETABLE = "timetable"
 
+/** Root composable that manages login state, bottom navigation, and role switching for the IMS app. */
 @Composable
 fun ImsApp(viewModel: MainViewModel) {
     val role by viewModel.role.collectAsStateWithLifecycle()
@@ -63,18 +64,18 @@ fun ImsApp(viewModel: MainViewModel) {
             Box(modifier = Modifier.padding(end = 8.dp, top = 4.dp)) {
                 TextButton(onClick = {
                     val nextRole = when (role) {
+                        UserRole.STUDENT -> UserRole.ADMIN
                         UserRole.ADMIN -> UserRole.FACULTY
                         UserRole.FACULTY -> UserRole.STUDENT
-                        UserRole.STUDENT -> UserRole.ADMIN
                     }
                     viewModel.setRole(nextRole)
                 }) {
                     Text(
-                        "Switch → ${
+                        "Current View: ${
                             when (role) {
-                                UserRole.ADMIN -> "Faculty"
-                                UserRole.FACULTY -> "Student"
-                                UserRole.STUDENT -> "Admin"
+                                UserRole.ADMIN -> "Admin"
+                                UserRole.FACULTY -> "Faculty"
+                                UserRole.STUDENT -> "Student"
                             }
                         }",
                         color = MaterialTheme.colorScheme.primary,
@@ -95,9 +96,9 @@ fun ImsApp(viewModel: MainViewModel) {
                         onTimetableClick = { currentRoute = ROUTE_TIMETABLE },
                         onRoleSwitch = {
                             val nextRole = when (role) {
+                                UserRole.STUDENT -> UserRole.ADMIN
                                 UserRole.ADMIN -> UserRole.FACULTY
                                 UserRole.FACULTY -> UserRole.STUDENT
-                                UserRole.STUDENT -> UserRole.ADMIN
                             }
                             viewModel.setRole(nextRole)
                         }

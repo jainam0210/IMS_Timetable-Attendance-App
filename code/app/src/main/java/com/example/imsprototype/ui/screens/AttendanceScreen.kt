@@ -122,6 +122,7 @@ fun AttendanceScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) 
             AttendanceView.CALENDAR -> AttendanceCalendar(
                 viewModel = viewModel,
                 subject = selectedSubject.orEmpty(),
+                role = role,
                 onBack = { currentView = AttendanceView.HUB }
             )
             AttendanceView.MARK_SETUP -> MarkAttendanceSetup(
@@ -176,7 +177,7 @@ private fun AttendanceHub(
         when (reportType) {
             ReportType.DAILY   -> allRecords.filter { it.date == todayDate }
             ReportType.MONTHLY -> allRecords.filter { it.date.startsWith(currentMonth) }
-            ReportType.SUBJECT -> allRecords   // show everything; breakdown is per-subject
+            else -> allRecords
         }
     }
 
@@ -257,7 +258,6 @@ private fun AttendanceHub(
                 ) {
                     TabButton("Daily", reportType == ReportType.DAILY) { viewModel.setReportType(ReportType.DAILY) }
                     TabButton("Monthly", reportType == ReportType.MONTHLY) { viewModel.setReportType(ReportType.MONTHLY) }
-                    TabButton("Subject-wise", reportType == ReportType.SUBJECT) { viewModel.setReportType(ReportType.SUBJECT) }
                 }
             }
         }
@@ -346,9 +346,18 @@ private fun AttendanceHub(
  * @param onBack    callback invoked when the user presses the back button.
  */
 @Composable
-private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack: () -> Unit) {
+private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, role: UserRole = UserRole.ADMIN, onBack: () -> Unit) {
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
-    val subjectRecords = remember(allRecords, subject) { allRecords.filter { it.subject.equals(subject, ignoreCase = true) } }
+
+    // ── Student view: filter to only this student's records ──────────────
+    val isStudent = role == UserRole.STUDENT
+    val studentName = "Jainam Modi"  // hardcoded per requirement
+
+    val subjectRecords = remember(allRecords, subject, isStudent) {
+        val bySubject = allRecords.filter { it.subject.equals(subject, ignoreCase = true) }
+        if (isStudent) bySubject.filter { it.studentName.equals(studentName, ignoreCase = true) }
+        else bySubject
+    }
 
     val hasData = subjectRecords.isNotEmpty()
     val presentCount = subjectRecords.count { it.isPresent }
@@ -367,6 +376,15 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
 
     val dateStatusMap = remember(subjectRecords) {
         subjectRecords.associate { it.date to it.isPresent }
+    }
+
+    // ── Interactive calendar: selected date state ────────────────────────
+    var selectedDateStr by remember { mutableStateOf<String?>(null) }
+
+    // Records filtered by the selected date (all students for that date, or just the student)
+    val detailRecords = remember(subjectRecords, selectedDateStr) {
+        if (selectedDateStr == null) emptyList()
+        else subjectRecords.filter { it.date == selectedDateStr }
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -430,7 +448,7 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
             }
         }
 
-        // Calendar grid
+        // Calendar grid — interactive
         item {
             // Day headers
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -451,23 +469,23 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
                     Row(modifier = Modifier.fillMaxWidth()) {
                         for (dow in 0..6) {
                             if ((week == 0 && dow < firstDayOfWeek) || dayCounter > daysInMonth) {
-                                // Empty placeholder with greyed-out adjacent month day
                                 Box(modifier = Modifier.weight(1f).aspectRatio(1f).padding(2.dp))
                             } else {
                                 val dateStr = String.format("%s-%02d", currentYearMonth, dayCounter)
-                                val realStatus = dateStatusMap[dateStr]
+                                val status = dateStatusMap[dateStr]
+                                val isSelected = selectedDateStr == dateStr
 
-                                val status = realStatus
-
-                                val bgColor = when (status) {
-                                    true -> AtelierGreenLight
-                                    false -> AtelierRedLight
-                                    null -> Color.Transparent
+                                val bgColor = when {
+                                    isSelected -> AtelierBlue
+                                    status == true -> AtelierGreenLight
+                                    status == false -> AtelierRedLight
+                                    else -> Color.Transparent
                                 }
-                                val textColor = when (status) {
-                                    true -> AtelierGreen
-                                    false -> AtelierRed
-                                    null -> AtelierOnSurface
+                                val textColor = when {
+                                    isSelected -> Color.White
+                                    status == true -> AtelierGreen
+                                    status == false -> AtelierRed
+                                    else -> AtelierOnSurface
                                 }
 
                                 Box(
@@ -476,13 +494,14 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
                                         .aspectRatio(1f)
                                         .padding(2.dp)
                                         .clip(CircleShape)
-                                        .background(bgColor),
+                                        .background(bgColor)
+                                        .clickable { selectedDateStr = dateStr },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         dayCounter.toString(),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (status != null) FontWeight.Bold else FontWeight.Normal,
+                                        fontWeight = if (status != null || isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = textColor
                                     )
                                 }
@@ -516,34 +535,52 @@ private fun AttendanceCalendar(viewModel: MainViewModel, subject: String, onBack
             }
         }
 
-        // Show real records if available
-        if (subjectRecords.isNotEmpty()) {
+        // ── Detail records for the selected date ────────────────────────
+        if (selectedDateStr != null) {
             item {
                 Spacer(Modifier.height(16.dp))
-                Text("Recent Records", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+                Text("Details for $selectedDateStr", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
             }
-            items(subjectRecords.take(5)) { record ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(40.dp).clip(CircleShape).background(if (record.isPresent) AtelierGreenLight else AtelierRedLight),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (record.isPresent) Icons.Default.Check else Icons.Default.Close,
-                                "Status",
-                                tint = if (record.isPresent) AtelierGreen else AtelierRed,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${record.studentName} • ${record.date}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(if (record.isPresent) "Present" else "Absent", style = MaterialTheme.typography.bodySmall, color = if (record.isPresent) AtelierGreen else AtelierRed)
+            if (detailRecords.isEmpty()) {
+                item {
+                    Text(
+                        "No records for this date.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AtelierOnSurfaceVar,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
+                items(detailRecords) { record ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier.size(40.dp).clip(CircleShape).background(if (record.isPresent) AtelierGreenLight else AtelierRedLight),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (record.isPresent) Icons.Default.Check else Icons.Default.Close,
+                                        "Status",
+                                        tint = if (record.isPresent) AtelierGreen else AtelierRed,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${record.studentName} • ${record.date}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(if (record.isPresent) "Present" else "Absent", style = MaterialTheme.typography.bodySmall, color = if (record.isPresent) AtelierGreen else AtelierRed)
+                                    // Show remark/note for absent records (especially for student view)
+                                    if (!record.isPresent && record.notes.isNotBlank()) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("Remark: ${record.notes}", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
