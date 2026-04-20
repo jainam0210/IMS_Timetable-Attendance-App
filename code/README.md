@@ -6,9 +6,9 @@ IMS Prototype is an Android application built with Kotlin and Jetpack Compose fo
 
 The app demonstrates:
 - Role-based dashboards for Admin, Faculty, and Student
-- Timetable creation and visualization
-- Attendance marking, tracking, filtering, and reporting
-- CSV export of attendance reports
+- Timetable creation and visualization (admin create/edit/delete; faculty/student read-only views)
+- Attendance tracking for all roles, with marking/reporting for Admin and Faculty
+- CSV export of attendance reports (Admin/Faculty only)
 - Local persistence using Room database and Kotlin Flow
 
 This project is implemented as a single-module Android app with a clear layered structure:
@@ -227,9 +227,9 @@ Single entry composable delegates to:
 - `StudentDashboard`
 
 Shared capabilities:
-- Search field used to filter visible news cards
+- Search field used to filter visible dashboard/news cards
 - Quick-action cards to navigate to Attendance/Timetable
-- Settings dialog for language/currency choices (local-only state)
+- Settings dialog for language/currency choices (local-only state, not persisted)
 
 Admin focus:
 - Administrative controls cards
@@ -254,9 +254,13 @@ The attendance module uses internal sub-views:
 - REPORTS
 
 Role behavior:
+- Student is restricted to read-only attendance views (hub/calendar)
 - Student cannot access mark/reports setup sections
 - Faculty can filter subjects by selected professor
 - Admin sees all
+
+Student attendance scope detail:
+- Student view currently filters records for a hardcoded profile (`Aarav Mehta`) to simulate self-only visibility in prototype mode
 
 Key features:
 1. Attendance Hub
@@ -282,6 +286,7 @@ Key features:
 - Filters by faculty/subject/date range/student name
 - Summaries: total/present/absent
 - CSV generated in cache and shared via FileProvider
+- Entry point is available to Admin/Faculty roles only
 
 ### 8.4 Timetable Screen
 
@@ -310,11 +315,28 @@ Admin Timetable tabs:
 Faculty Schedule:
 - Select faculty chip
 - Shows today’s classes + all DB entries for selected faculty
+- Read-only schedule view (no create/edit controls)
 
 Student Schedule:
 - Weekly grid rendering all timetable entries
 - Upcoming class card (next class for current day/time)
 - Daily progress summary card
+- Read-only schedule view (no create/edit controls)
+
+### 8.5 Role Access Matrix
+
+- Admin:
+  - Dashboard: admin-focused cards and insights
+  - Attendance: hub, calendar, mark setup/roster, reports + CSV export
+  - Timetable: weekly grid, create/edit/delete entries, roster/workload checks
+- Faculty:
+  - Dashboard: faculty-focused cards and insights
+  - Attendance: hub, calendar, mark setup/roster, reports + CSV export (subject scope depends on selected faculty)
+  - Timetable: faculty schedule view (read-only)
+- Student:
+  - Dashboard: student-focused cards (mix of dynamic stats and demo/static content)
+  - Attendance: hub + subject calendar (read-only)
+  - Timetable: student schedule view (read-only)
 
 ## 9. Navigation and Role Model
 
@@ -345,31 +367,7 @@ Current implementation notes:
 - Data is local-only (Room)
 - CSV exports are generated in app cache and shared externally
 
-If moving to production, prioritize:
-- Real auth (token/session)
-- Encrypted local storage for sensitive fields
-- Server-side authorization and audit trails
-
-## 12. Known Limitations
-
-1. No backend API integration
-2. No automated test suite for ViewModel/DAO/UI behavior
-3. Uses destructive migration for Room schema upgrades
-4. Several dashboard and roster values are static/demo content
-5. Date/time modeled as strings; no strict type wrappers
-6. Top-level routing is local state rather than full navigation graph
-
-## 13. Recommended Improvements
-
-1. Add authentication and role-backed authorization
-2. Introduce repository interfaces + dependency injection (Hilt/Koin)
-3. Add unit tests for ViewModel transformations and validation rules
-4. Add Room migration scripts instead of destructive migration
-5. Replace hardcoded demo data with live student/faculty models
-6. Introduce a centralized navigation graph with deep-link support
-7. Normalize date/time handling with stronger domain models
-
-## 14. Component and Utility Notes
+## 12. Component and Utility Notes
 
 Reusable UI components:
 - `AtelierTopBar`
@@ -381,7 +379,7 @@ Utilities embedded in screens:
 - Time parsing (`HH:mm`), duration calculations, workload checks
 - CSV generation and Android file-sharing flow
 
-## 15. Configuration Highlights
+## 13. Configuration Highlights
 
 In `app/build.gradle.kts`:
 - Java/Kotlin target: 17
@@ -394,7 +392,7 @@ Manifest highlights:
 - Main launcher: `MainActivity`
 - `FileProvider` configured with `@xml/file_paths` cache-path
 
-## 16. Quick Developer Onboarding
+## 14. Quick Developer Onboarding
 
 If you are new to this codebase:
 
@@ -404,13 +402,9 @@ If you are new to this codebase:
 4. Read `AttendanceScreen` and `TimetableScreen` for full feature behavior.
 5. Review Room entities/DAOs before changing reporting or schedule logic.
 
-## 17. Glossary
+## 15. Glossary
 
 - IMS: Institute Management System
 - Roster: Student-wise attendance marking list
 - Weekly Grid: Time-based schedule matrix
 - Destructive Migration: DB schema upgrade strategy that recreates DB
-
----
-
-This documentation reflects the current implementation in the provided codebase and is intended for maintainers, reviewers, and future extension work.
