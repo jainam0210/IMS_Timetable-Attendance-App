@@ -407,6 +407,7 @@ private fun AttendanceCalendar(
     onBack: () -> Unit
 ) {
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
+    val timetableEntries by viewModel.timetableEntries.collectAsStateWithLifecycle()
 
     val isStudent = role == UserRole.STUDENT
 
@@ -431,6 +432,22 @@ private fun AttendanceCalendar(
 
     // Selected date for detail view
     var selectedDateStr by remember { mutableStateOf<String?>(null) }
+    // Selected time slot for filtering within a date
+    var selectedTimeSlot by remember { mutableStateOf<String?>(null) }
+
+    // Compute day-of-week for selected date and find matching timetable time slots
+    val availableTimeSlots = remember(selectedDateStr, timetableEntries, subject) {
+        if (selectedDateStr == null) return@remember emptyList<String>()
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val dayOfWeekFmt = SimpleDateFormat("EEEE", Locale.getDefault())
+        val parsed = try { sdf.parse(selectedDateStr!!) } catch (_: Exception) { null }
+            ?: return@remember emptyList<String>()
+        val dayName = dayOfWeekFmt.format(parsed)
+        timetableEntries
+            .filter { it.subject.equals(subject, ignoreCase = true) && it.dayOfWeek.equals(dayName, ignoreCase = true) }
+            .map { "${it.startTime} – ${it.endTime}" }
+            .distinct()
+    }
 
     // Date status map for calendar coloring
     val dateStatusMap = remember(subjectRecords) {
@@ -441,9 +458,12 @@ private fun AttendanceCalendar(
     val monthRecords = remember(subjectRecords, currentYearMonth) {
         subjectRecords.filter { it.date.startsWith(currentYearMonth) }
     }
-    val dailyRecords = remember(subjectRecords, selectedDateStr) {
+    val dailyRecords = remember(subjectRecords, selectedDateStr, selectedTimeSlot) {
         if (selectedDateStr == null) emptyList()
-        else subjectRecords.filter { it.date == selectedDateStr }
+        else {
+            val byDate = subjectRecords.filter { it.date == selectedDateStr }
+            if (selectedTimeSlot != null) byDate.filter { it.timeSlot == selectedTimeSlot } else byDate
+        }
     }
 
     val displayRecords = when (viewMode) {
@@ -454,10 +474,13 @@ private fun AttendanceCalendar(
     val absentCount = displayRecords.size - presentCount
     val percent = if (displayRecords.isNotEmpty()) (presentCount * 100) / displayRecords.size else 0
 
-    // Detail records for selected date
-    val detailRecords = remember(subjectRecords, selectedDateStr) {
+    // Detail records for selected date (and time slot)
+    val detailRecords = remember(subjectRecords, selectedDateStr, selectedTimeSlot) {
         if (selectedDateStr == null) emptyList()
-        else subjectRecords.filter { it.date == selectedDateStr }
+        else {
+            val byDate = subjectRecords.filter { it.date == selectedDateStr }
+            if (selectedTimeSlot != null) byDate.filter { it.timeSlot == selectedTimeSlot } else byDate
+        }
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -595,7 +618,7 @@ private fun AttendanceCalendar(
                                         .padding(2.dp)
                                         .clip(CircleShape)
                                         .background(bgColor)
-                                        .clickable { selectedDateStr = dateStr },
+                                        .clickable { selectedDateStr = dateStr; selectedTimeSlot = null },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -635,11 +658,51 @@ private fun AttendanceCalendar(
             }
         }
 
+        // Time slot selection after picking a date
+        if (selectedDateStr != null && availableTimeSlots.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(12.dp))
+                Text("SELECT TIME SLOT", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AtelierOnSurfaceVar, modifier = Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // "All Slots" chip
+                    FilterChip(
+                        selected = selectedTimeSlot == null,
+                        onClick = { selectedTimeSlot = null },
+                        label = { Text("All Slots") },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AtelierBlue,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                    availableTimeSlots.forEach { slot ->
+                        FilterChip(
+                            selected = selectedTimeSlot == slot,
+                            onClick = { selectedTimeSlot = slot },
+                            label = { Text(slot) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AtelierBlue,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
         // Detail records for the selected date
         if (selectedDateStr != null) {
             item {
                 Spacer(Modifier.height(16.dp))
-                Text("Details for $selectedDateStr", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+                Text(
+                    "Details for $selectedDateStr${if (selectedTimeSlot != null) " • $selectedTimeSlot" else ""}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
             if (detailRecords.isEmpty()) {
                 item {
@@ -1271,20 +1334,49 @@ private fun AttendanceReportsView(
     val allRecords by viewModel.attendanceRecords.collectAsStateWithLifecycle()
     val timetableEntries by viewModel.timetableEntries.collectAsStateWithLifecycle()
 
-    val subjects = remember(timetableEntries) {
-        timetableEntries.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
+    // Derive available faculty list from timetable
+    val allFaculty = remember(timetableEntries) {
+        timetableEntries.map { it.faculty }.filter { it.isNotBlank() }.distinct().sorted()
     }
+
+    // For FACULTY role, lock to their own name; for ADMIN, allow selection
+    var filterFaculty by remember { mutableStateOf(
+        if (role == UserRole.FACULTY && selectedFaculty.isNotBlank()) selectedFaculty else "All"
+    ) }
+
+    // Subjects filtered by selected faculty
+    val subjects = remember(timetableEntries, filterFaculty) {
+        val entries = if (filterFaculty == "All") timetableEntries
+                      else timetableEntries.filter { it.faculty.equals(filterFaculty, ignoreCase = true) }
+        entries.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    // Faculty-specific subject names for record filtering
+    val facultySubjectSet = remember(subjects) { subjects.toSet() }
 
     var filterSubject by remember { mutableStateOf("All") }
     var filterDateFrom by remember { mutableStateOf("") }
     var filterDateTo by remember { mutableStateOf("") }
+    var filterStudentName by remember { mutableStateOf("") }
     var exportMessage by remember { mutableStateOf<String?>(null) }
 
-    val filtered = remember(allRecords, filterSubject, filterDateFrom, filterDateTo) {
+    // Helper to derive day-of-week from date string
+    fun dayOfWeekFromDate(dateStr: String): String {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val dayFmt = SimpleDateFormat("EEEE", Locale.getDefault())
+            dayFmt.format(sdf.parse(dateStr)!!)
+        } catch (_: Exception) { "" }
+    }
+
+    val filtered = remember(allRecords, filterSubject, filterDateFrom, filterDateTo, filterStudentName, filterFaculty, facultySubjectSet) {
         allRecords.filter { rec ->
+            // Faculty scope: only show records for subjects this faculty teaches
+            (filterFaculty == "All" || rec.subject in facultySubjectSet) &&
             (filterSubject == "All" || rec.subject.equals(filterSubject, ignoreCase = true)) &&
             (filterDateFrom.isBlank() || rec.date >= filterDateFrom) &&
-            (filterDateTo.isBlank() || rec.date <= filterDateTo)
+            (filterDateTo.isBlank() || rec.date <= filterDateTo) &&
+            (filterStudentName.isBlank() || rec.studentName.contains(filterStudentName, ignoreCase = true))
         }
     }
 
@@ -1308,6 +1400,24 @@ private fun AttendanceReportsView(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("FILTERS", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AtelierOnSurfaceVar)
+
+                    // Faculty filter (Admin sees a chooser; Faculty is locked to their own name)
+                    if (role == UserRole.ADMIN) {
+                        Text("Faculty", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("All").plus(allFaculty).forEach { fac ->
+                                FilterChip(
+                                    selected = filterFaculty == fac,
+                                    onClick = { filterFaculty = fac; filterSubject = "All" },
+                                    label = { Text(fac, style = MaterialTheme.typography.bodySmall) },
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AtelierBlue, selectedLabelColor = Color.White)
+                                )
+                            }
+                        }
+                    } else if (role == UserRole.FACULTY) {
+                        Text("Faculty: $filterFaculty", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                    }
+
                     // Subject filter
                     Text("Subject", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1342,6 +1452,17 @@ private fun AttendanceReportsView(
                             shape = RoundedCornerShape(10.dp)
                         )
                     }
+                    // Student name filter
+                    Text("Student Name", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = filterStudentName,
+                        onValueChange = { filterStudentName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Search by student name...", style = MaterialTheme.typography.bodySmall) },
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        shape = RoundedCornerShape(10.dp)
+                    )
                 }
             }
         }
@@ -1365,9 +1486,10 @@ private fun AttendanceReportsView(
                 onClick = {
                     try {
                         val csv = buildString {
-                            appendLine("Student,Subject,Date,TimeSlot,Status,Notes")
+                            appendLine("Student,Subject,Date,Day,TimeSlot,Status,Notes")
                             filtered.forEach { r ->
-                                appendLine("\"${r.studentName}\",\"${r.subject}\",\"${r.date}\",\"${r.timeSlot}\",\"${if (r.isPresent) "Present" else "Absent"}\",\"${r.notes}\"")
+                                val day = dayOfWeekFromDate(r.date)
+                                appendLine("\"${r.studentName}\",\"${r.subject}\",\"${r.date}\",\"$day\",\"${r.timeSlot}\",\"${if (r.isPresent) "Present" else "Absent"}\",\"${r.notes}\"")
                             }
                         }
                         val file = File(context.cacheDir, "attendance_report.csv")
@@ -1424,8 +1546,9 @@ private fun AttendanceReportsView(
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(rec.studentName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        val dayName = dayOfWeekFromDate(rec.date)
                         Text(
-                            "${rec.subject} • ${rec.date}${if (rec.timeSlot.isNotBlank()) " • ${rec.timeSlot}" else ""}",
+                            "${rec.subject} • ${rec.date} ($dayName)${if (rec.timeSlot.isNotBlank()) " • ${rec.timeSlot}" else ""}",
                             style = MaterialTheme.typography.bodySmall,
                             color = AtelierOnSurfaceVar
                         )

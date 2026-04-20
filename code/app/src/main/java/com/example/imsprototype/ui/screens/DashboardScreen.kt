@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -61,7 +63,9 @@ import com.example.imsprototype.ui.DashboardStats
 import com.example.imsprototype.ui.components.AtelierTopBar
 import com.example.imsprototype.ui.components.QuickActionCard
 import com.example.imsprototype.ui.theme.AtelierAmber
+import com.example.imsprototype.ui.theme.AtelierBlueLight
 import com.example.imsprototype.ui.theme.AtelierGreen
+import com.example.imsprototype.ui.theme.AtelierGreenLight
 import com.example.imsprototype.ui.theme.AtelierOnSurfaceVar
 import com.example.imsprototype.ui.theme.AtelierPrimary
 import com.example.imsprototype.ui.theme.AtelierRed
@@ -153,6 +157,38 @@ private fun StudentDashboard(
             )
         }
 
+        // Search-to-navigate suggestions
+        if (query.isNotBlank()) {
+            val qLower = query.lowercase()
+            val showAttendance = "attendance".contains(qLower) || qLower in "my attendance"
+            val showTimetable = "timetable".contains(qLower) || "schedule".contains(qLower) || qLower in "my timetable"
+            if (showAttendance || showTimetable) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showAttendance) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onAttendanceClick,
+                                label = { Text("→ Go to Attendance") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierGreenLight)
+                            )
+                        }
+                        if (showTimetable) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onTimetableClick,
+                                label = { Text("→ Go to Timetable") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierBlueLight)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Welcome greeting
         item {
             Row(
@@ -171,10 +207,15 @@ private fun StudentDashboard(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        "Jainam Modi",
+                        "Aarav Mehta",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = AtelierPrimary
+                    )
+                    Text(
+                        "Roll: 2024101057",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AtelierOnSurfaceVar
                     )
                     Text(
                         "ROLE: STUDENT",
@@ -394,6 +435,15 @@ private fun AdminDashboard(
                 avatarInitials = "",
                 avatarColor = AtelierTeal
             )
+            // Settings gear row
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                IconButton(onClick = { showSettingsDialog = true }) {
+                    Icon(Icons.Default.Settings, "Settings", tint = AtelierPrimary)
+                }
+            }
         }
 
         // Search
@@ -417,6 +467,38 @@ private fun AdminDashboard(
             )
         }
 
+        // Search-to-navigate suggestions
+        if (query.isNotBlank()) {
+            val qLower = query.lowercase()
+            val showAttendance = "attendance".contains(qLower) || "reports".contains(qLower)
+            val showTimetable = "timetable".contains(qLower) || "schedule".contains(qLower) || "master timetable".contains(qLower)
+            if (showAttendance || showTimetable) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showAttendance) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onAttendanceClick,
+                                label = { Text("→ Go to Attendance") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierGreenLight)
+                            )
+                        }
+                        if (showTimetable) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onTimetableClick,
+                                label = { Text("→ Go to Timetable") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierBlueLight)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Welcome
         item {
             Row(
@@ -435,6 +517,11 @@ private fun AdminDashboard(
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("Welcome, Dr. Reddy", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                    Text(
+                        "ID: ADM-2024-001",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AtelierOnSurfaceVar
+                    )
                     Text(
                         "ROLE: ADMIN",
                         style = MaterialTheme.typography.labelMedium,
@@ -621,6 +708,7 @@ private fun FacultyDashboard(
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("Good morning,", style = MaterialTheme.typography.bodyLarge, color = AtelierOnSurfaceVar)
                 Text("Professor Gupta", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = AtelierPrimary)
+                Text("ID: FAC-2024-001", style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
                 Spacer(Modifier.height(2.dp))
                 Text("Your academic summary for today.", style = MaterialTheme.typography.bodyMedium, color = AtelierOnSurfaceVar)
             }
@@ -644,6 +732,38 @@ private fun FacultyDashboard(
                     focusedBorderColor = AtelierPrimary
                 )
             )
+        }
+
+        // Search-to-navigate suggestions
+        if (query.isNotBlank()) {
+            val qLower = query.lowercase()
+            val showAttendance = "attendance".contains(qLower) || "mark".contains(qLower)
+            val showTimetable = "timetable".contains(qLower) || "schedule".contains(qLower) || "teaching schedule".contains(qLower)
+            if (showAttendance || showTimetable) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (showAttendance) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onAttendanceClick,
+                                label = { Text("→ Go to Attendance") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierGreenLight)
+                            )
+                        }
+                        if (showTimetable) {
+                            FilterChip(
+                                selected = false,
+                                onClick = onTimetableClick,
+                                label = { Text("→ Go to Timetable") },
+                                colors = FilterChipDefaults.filterChipColors(containerColor = AtelierBlueLight)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Campus News

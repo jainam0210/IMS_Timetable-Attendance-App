@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [AttendanceRecord::class, TimetableEntry::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 /** Room database providing DAOs for [AttendanceRecord] and [TimetableEntry]; uses destructive migration. */
