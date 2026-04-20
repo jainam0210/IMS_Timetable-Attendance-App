@@ -11,7 +11,8 @@ data class AttendanceRecord(
     val studentName: String,
     val subject: String,
     val isPresent: Boolean,
-    val notes: String = ""
+    val notes: String = "",
+    val timeSlot: String = ""
 )
 
 /** Persisted timetable slot with day, time range, subject, faculty, and room. */

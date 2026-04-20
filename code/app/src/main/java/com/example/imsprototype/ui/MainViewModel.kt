@@ -103,7 +103,7 @@ class MainViewModel(private val repository: ImsRepository) : ViewModel() {
         _reportFilter.value = value
     }
 
-    fun addAttendance(studentName: String, subject: String, date: String, present: Boolean, notes: String = "") {
+    fun addAttendance(studentName: String, subject: String, date: String, present: Boolean, notes: String = "", timeSlot: String = "") {
         viewModelScope.launch {
             repository.addAttendance(
                 AttendanceRecord(
@@ -111,7 +111,8 @@ class MainViewModel(private val repository: ImsRepository) : ViewModel() {
                     subject = subject.trim(),
                     date = date.trim(),
                     isPresent = present,
-                    notes = notes.trim()
+                    notes = notes.trim(),
+                    timeSlot = timeSlot.trim()
                 )
             )
         }

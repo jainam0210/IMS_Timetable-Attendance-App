@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +101,7 @@ import kotlin.math.roundToInt
 private enum class TimetableTab { WEEKLY, CREATE, ROSTER }
 
 private const val FACULTY_WEEKLY_LIMIT_HOURS = 20.0
-private const val STUDENT_SUBJECT_WEEKLY_LIMIT_HOURS = 5.0
+private const val STUDENT_SUBJECT_WEEKLY_LIMIT_HOURS = 10.0
 
 @Composable
 fun TimetableScreen(viewModel: MainViewModel, role: UserRole = UserRole.ADMIN) {
@@ -155,13 +157,15 @@ private fun AdminTimetableHeader() {
 // ─────────────────── Weekly Grid (Figma page 5) ─────────────────────────
 @Composable
 private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewModel, onSwitchTab: (TimetableTab) -> Unit) {
+    // Hoisted scroll state – persists across recompositions so drag start doesn't reset scroll
+    val gridScrollState = rememberScrollState()
     val orderedEntries = remember(entries) {
         val order = mapOf("Monday" to 1, "Tuesday" to 2, "Wednesday" to 3, "Thursday" to 4, "Friday" to 5, "Saturday" to 6, "Sunday" to 7)
         entries.sortedWith(compareBy({ order[it.dayOfWeek] ?: 99 }, { it.startTime }))
     }
     val grouped = remember(orderedEntries) { orderedEntries.groupBy { it.dayOfWeek } }
-    val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI")
-    val timeSlots = (8..18).map { h -> String.format("%02d:00", h) }
+    val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT")
+    val timeSlots = buildList { for (h in 8..17) for (m in 0..55 step 5) add(String.format("%02d:%02d", h, m)); add("18:00") }
     val blockColors = listOf(TimetableBlue, TimetableGreen, TimetablePink, TimetablePurple)
     var selectedTemplateId by remember { mutableStateOf<Int?>(null) }
     var repeatHint by remember { mutableStateOf<String?>(null) }
@@ -179,9 +183,11 @@ private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewMod
     // Currently hovered cell key during a drag
     var hoveredCellKey by remember { mutableStateOf<String?>(null) }
 
-    val subjectOverload = entries.groupBy { it.subject }.filter { it.value.size > 5 }
+    val subjectOverload = entries.groupBy { it.subject }.filter { (_, subjectEntries) ->
+        subjectEntries.sumOf { durationHours(it) } > STUDENT_SUBJECT_WEEKLY_LIMIT_HOURS
+    }
     val facultyOverload = entries.groupBy { it.faculty }.filter { (_, facultyEntries) ->
-        facultyEntries.sumOf { durationHours(it) } > 20.0
+        facultyEntries.sumOf { durationHours(it) } > FACULTY_WEEKLY_LIMIT_HOURS
     }
 
     // Helper: attempt to drop the dragged template at the current pointer position
@@ -289,7 +295,7 @@ private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewMod
                                         chipRootOffset = coords.positionInRoot()
                                     }
                                     .pointerInput(slot.id) {
-                                        detectDragGestures(
+                                        detectDragGesturesAfterLongPress(
                                             onDragStart = { startOffset ->
                                                 draggedTemplate = slot
                                                 isDragging = true
@@ -367,6 +373,7 @@ private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewMod
                     repeatModeActive = selectedTemplate != null || isDragging,
                     hoveredCellKey = hoveredCellKey,
                     cellBoundsRegistry = cellBounds,
+                    scrollState = gridScrollState,
                     onCellDrop = { dayName, slotTime ->
                         // Click-to-drop fallback (kept for accessibility)
                         val template = selectedTemplate ?: return@WeeklyGrid
@@ -446,7 +453,7 @@ private fun WeeklyGridView(entries: List<TimetableEntry>, viewModel: MainViewMod
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 subjectOverload.keys.forEach { s ->
-                                    Text("Limit Exceeded: $s exceeds 5 slots/week.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
+                                    Text("Limit Exceeded: $s exceeds ${formatHours(STUDENT_SUBJECT_WEEKLY_LIMIT_HOURS)} hours/week.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
                                 }
                                 facultyOverload.keys.forEach { f ->
                                     Text("$f has reached the weekly workload limit.", style = MaterialTheme.typography.bodyMedium, color = AtelierRed, fontWeight = FontWeight.SemiBold)
@@ -905,8 +912,8 @@ private fun FacultyScheduleScreen(viewModel: MainViewModel) {
 private fun StudentScheduleScreen(viewModel: MainViewModel) {
     val entries by viewModel.timetableEntries.collectAsStateWithLifecycle()
     val grouped = remember(entries) { entries.groupBy { it.dayOfWeek } }
-    val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI")
-    val timeSlots = (8..16).map { h -> String.format("%02d:00", h) }
+    val shortDays = listOf("MON", "TUE", "WED", "THU", "FRI", "SAT")
+    val timeSlots = buildList { for (h in 8..15) for (m in 0..55 step 5) add(String.format("%02d:%02d", h, m)); add("16:00") }
 
     // ── Correct upcoming-class: filter by today's day, then find the first
     //    class whose startTime is strictly after the current time. ────────
@@ -1032,17 +1039,21 @@ private fun WeeklyGrid(
     repeatModeActive: Boolean = false,
     hoveredCellKey: String? = null,
     cellBoundsRegistry: MutableMap<String, Rect>? = null,
+    scrollState: ScrollState = rememberScrollState(),
     onCellDrop: ((dayName: String, slotTime: String) -> Unit)? = null
 ) {
-    val slotHeight = 64.dp
+    val slotHeight = 5.dp  // 5dp per 5-minute slot → 60dp per hour
 
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).horizontalScroll(rememberScrollState())) {
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).horizontalScroll(scrollState)) {
         // Time column
         Column {
             Spacer(Modifier.height(24.dp)) // header spacer
             timeSlots.forEach { time ->
                 Box(modifier = Modifier.height(slotHeight).width(52.dp), contentAlignment = Alignment.TopStart) {
-                    Text(time, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar)
+                    // Only show label on full-hour slots
+                    if (time.endsWith(":00")) {
+                        Text(time, style = MaterialTheme.typography.bodySmall, color = AtelierOnSurfaceVar, fontSize = 8.sp)
+                    }
                 }
             }
         }
@@ -1313,14 +1324,16 @@ private fun durationMinutes(entry: TimetableEntry): Int {
 
 private fun durationHours(entry: TimetableEntry): Double = durationMinutes(entry) / 60.0
 
-private fun durationSlots(entry: TimetableEntry): Int = max(1, ceil(durationMinutes(entry) / 60.0).toInt())
+private fun durationSlots(entry: TimetableEntry): Int = max(1, ceil(durationMinutes(entry) / 5.0).toInt())
 
 private fun findStartIndex(entry: TimetableEntry, timeSlots: List<String>): Int {
     val start = parseTimeToMinutes(entry.startTime) ?: return 0
-    return timeSlots.indexOfFirst { slot ->
+    var best = 0
+    for ((i, slot) in timeSlots.withIndex()) {
         val slotMin = parseTimeToMinutes(slot) ?: 0
-        slotMin >= start
-    }.let { if (it == -1) timeSlots.lastIndex else it }
+        if (slotMin <= start) best = i else break
+    }
+    return best
 }
 
 private fun formatMinutes(minutes: Int): String {
