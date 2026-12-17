@@ -384,8 +384,7 @@ Utilities embedded in screens:
 In `app/build.gradle.kts`:
 - Java/Kotlin target: 17
 - Compose enabled with compiler extension `1.5.14`
-- BuildConfig includes:
-  - `APP_IDENTIFIER = "2024101091.2024101057"`
+- BuildConfig includes a string constant `APP_IDENTIFIER` (a course-related identifier; value omitted here)
 
 Manifest highlights:
 - App label: IMS Prototype
